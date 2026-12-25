@@ -16,9 +16,9 @@ pack={'v':v,'html':body,'css':fonts+open(S+'style.css').read()+extra,'lib':open(
 json.dump(pack,open(out+'/game.json','w')); json.dump({'v':v,'note':note,'minutes':minutes},open(out+'/version.json','w'))
 safe=json.dumps({**pack,'address':addr}).replace('<','\\u003c')
 page=f'''<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>The Lamp of Wickmere</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><title>Runewick</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>html,body{{height:100%;margin:0;background:#a98fae}}#boot{{height:100%;display:grid;place-content:center;text-align:center;color:#f6ecd9;font:700 20px/1.4 "Segoe UI",sans-serif;background:#35233f}}#boot h1{{font:700 44px/1.1 Georgia,serif;margin:0 0 10px}}</style></head>
-<body><div id="boot"><h1>The Lamp of Wickmere</h1><p id="bootmsg">Opening</p></div>
+<body><div id="boot"><h1>Runewick</h1><p id="bootmsg">Opening</p></div>
 <script type="application/json" id="pack">{safe}</script>
 <script>{open('boot.js').read()}</script></body></html>'''
-open(page_to+'/The Lamp of Wickmere.html','w').write(page); print('version',v,len(page)//1024,'KB')
+open(page_to+'/Runewick.html','w').write(page); print('version',v,len(page)//1024,'KB')

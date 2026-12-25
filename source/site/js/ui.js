@@ -14,6 +14,7 @@ const gearIcon = g => ICON[g.kind + g.tier];
 
 // ---------- sounds: small synth notes, no audio files ----------
 let ac = null, master, muted = false;
+document.title = 'Runewick'; // older copies of the page still carry the first name
 try { muted = localStorage.getItem('wickmere-muted') === '1'; } catch { }
 function tone(f, t = .12, type = 'triangle', v = .2, to = f, delay = 0) { const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime + delay; o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), n + t); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + .008); g.gain.exponentialRampToValueAtTime(.0006, n + t); o.connect(g).connect(master); o.start(n); o.stop(n + t + .02); }
 let noiseBuf; function noise(t = .1, f = 1200, v = .25, q = 1, delay = 0) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(), n = ac.currentTime + delay; s.buffer = noiseBuf; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0006, n + t); s.connect(b).connect(g).connect(master); s.start(n, Math.random()); s.stop(n + t); }

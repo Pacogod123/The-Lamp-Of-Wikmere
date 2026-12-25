@@ -1,4 +1,4 @@
-// The Lamp of Wickmere: starts the newest version it has, and looks for newer ones.
+// Runewick: starts the newest version it has, and looks for newer ones.
 (() => {
   const $id = i => document.getElementById(i), built = JSON.parse($id('pack').textContent), address = built.address, hosted = !!built.hosted, KEEP = 'pack', TRY = 'wickmere-trying', BAD = 'wickmere-bad';
   const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { } } };
