@@ -31,8 +31,8 @@ function panelBag(id) { // called whenever a window opens or closes
   opened = STATIONS.includes(id) ? [P.x, P.z, G.area] : null; hideTip();
   if (WITHBAG[id]) { if (!bagOpen) showBag(true, true); else drawBag(); } else if (bagAuto && !bagPin) showBag(false); else if (bagOpen) drawBag();
 }
-function clickOut() { // a click on the world closes whatever is open. Only a pinned bag stays
-  let did = false; if (!$('talk').hidden) { runTalk(null, null); did = true; } if (openPanel) { show(null); did = true; } if (bagOpen && !bagPin) { showBag(false); did = true; } if (did) hideTip(); return did;
+function clickOut() { // a click on the world closes whatever is open. Only a pinned bag and the prayer window stay, so you can switch prayers while you fight
+  let did = false; if (!$('talk').hidden) { runTalk(null, null); did = true; } if (openPanel && openPanel !== 'prayer') { show(null); did = true; } if (bagOpen && !bagPin) { showBag(false); did = true; } if (did) hideTip(); return did;
 }
 function uiTick(dt) {
   playTick(dt);
