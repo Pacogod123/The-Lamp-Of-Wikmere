@@ -1,7 +1,7 @@
 // More models: new weapons, creatures, scenery, and the pictures used for items.
 Object.assign(GEAR, {
-  bow: t => { const c = { rusty: '#7a5a3a', iron: '#8a5a36', steel: '#5b7a56', barrow: '#d9a441', star: '#9fd6e8', crystal: '#c9b2ff' }[t]; return mesh([cyl(.03, .035, .5, 5, c, 0, 0), cyl(.018, .03, .55, 5, c, 0, .47, -.1, -.42), cyl(.03, .018, .55, 5, c, 0, -.47, -.1, .42), cyl(.006, .006, 1.42, 3, '#f3efe2', 0, 0, -.22)]); },
-  staff: t => group(mesh([cyl(.03, .042, 1.7, 6, '#5a3d2c', 0, .2), ...[0, 1, 2].map(i => cyl(.018, .03, .3, 4, METAL[t], Math.sin(i * 2.1) * .09, 1.13, Math.cos(i * 2.1) * .09, Math.cos(i * 2.1) * .3, 0, -Math.sin(i * 2.1) * .3))]), mesh([gem(.13, { rusty: '#ffe08a', iron: '#8fe8ff', steel: '#ff9a5a', barrow: '#7ff0d0', star: '#d9b8ff', crystal: '#a8f0ff' }[t], 0, 1.25)], true)),
+  bow: t => { const c = { rusty: '#7a5a3a', iron: '#8a5a36', steel: '#5b7a56', barrow: '#d9a441', star: '#9fd6e8', crystal: '#c9b2ff' }[t] || METAL[t]; return mesh([cyl(.03, .035, .5, 5, c, 0, 0), cyl(.018, .03, .55, 5, c, 0, .47, -.1, -.42), cyl(.03, .018, .55, 5, c, 0, -.47, -.1, .42), cyl(.006, .006, 1.42, 3, '#f3efe2', 0, 0, -.22)]); },
+  staff: t => group(mesh([cyl(.03, .042, 1.7, 6, '#5a3d2c', 0, .2), ...[0, 1, 2].map(i => cyl(.018, .03, .3, 4, METAL[t], Math.sin(i * 2.1) * .09, 1.13, Math.cos(i * 2.1) * .09, Math.cos(i * 2.1) * .3, 0, -Math.sin(i * 2.1) * .3))]), mesh([gem(.13, { rusty: '#ffe08a', iron: '#8fe8ff', steel: '#ff9a5a', barrow: '#7ff0d0', star: '#d9b8ff', crystal: '#a8f0ff' }[t] || METAL[t], 0, 1.25)], true)),
   spade: (t = 'iron') => mesh([cyl(.03, .035, 1, 6, '#6b4630', 0, .3), box(.26, .34, .04, METAL[t], 0, .95)]),
   helm: t => mesh(helmParts(t))
 });
@@ -122,4 +122,4 @@ const SHAPE = {
   table: () => [box(1, .09, .6, '#a8763f', 0, .1), ...[-.4, .4].flatMap(x => [-.22, .22].map(z => box(.08, .5, .08, '#7a5230', x, -.18, z)))],
   cabinet: () => [box(.7, .95, .4, '#8a5a36', 0, 0), box(.3, .8, .04, '#a8763f', -.16, 0, .21), box(.3, .8, .04, '#a8763f', .16, 0, .21), ball(.04, '#d9b45a', -.05, 0, .25), ball(.04, '#d9b45a', .05, 0, .25)]
 };
-function gearModel(g) { const k = g.kind; if (KIND[k].slot === 'legs') return legsModel(g); if (k === 'ring') return mesh(SHAPE.ring()); if (k === 'amulet') return mesh(SHAPE.amulet()); if (k === 'armour' || k === 'robe' || k === 'leather') { const m = { armour: new THREE.Group() }; wearBody(m, g); return m.armour; } return GEAR[k](g.tier); }
+function gearModel(g) { const k = g.kind; if (g.q) g = { kind: k, tier: lookOf(g) }; if (KIND[k].slot === 'legs') return legsModel(g); if (KIND[k].slot === 'boots') return group(...[.13, -.13].map(x => { const b = mesh(bootParts(g)); b.position.x = x; return b; })); if (k === 'ring') return mesh(SHAPE.ring()); if (k === 'amulet') return mesh(SHAPE.amulet()); if (k === 'armour' || k === 'robe' || k === 'leather') { const m = { armour: new THREE.Group() }; wearBody(m, g); return m.armour; } return GEAR[k](g.tier); }

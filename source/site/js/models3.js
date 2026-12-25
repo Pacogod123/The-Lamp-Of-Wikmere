@@ -5,10 +5,10 @@ hold = (m, slot, item) => { m[slot].clear(); if (item) { if (slot === 'grip' && 
 
 // ---------- legs ----------
 function legParts(g) { // [thigh, shin, hips], each around its own joint
-  const t = g.tier, i = Object.keys(METAL).indexOf(t);
+  const t = g.tier;
   if (g.kind === 'skirt') { const c = CLOTH[t]; return [null, null, [cyl(.27, .47, .8, 10, c, 0, -.38, 0, 0, 0, 0, 1, 1, .86), cyl(.475, .485, .07, 10, '#e8d9a8', 0, -.76, 0, 0, 0, 0, 1, 1, .86), box(.1, .74, .03, '#e8d9a8', .14, -.38, .33, -.24)]]; }
   if (g.kind === 'chaps') { const c = HIDE[t]; return [[cyl(.128, .112, .38, 7, c, 0, -.2), box(.03, .34, .05, '#3a2a22', .118, -.2), cyl(.125, .125, .05, 7, '#3a2a22', 0, -.3)], [cyl(.112, .1, .26, 7, c, 0, -.12), cyl(.115, .115, .05, 7, '#c9a878', 0, -.24)], [cyl(.27, .29, .14, 9, c, 0, -.02, 0, 0, 0, 0, 1, 1, .84)]]; }
-  const c = t === 'rusty' ? '#7a5638' : METAL[t], d = t === 'rusty' ? '#5b3a28' : '#5f6d78', trim = ['#5b3a28', '#5f6d78', '#c9a24a', '#c9a24a', '#ffd45a', '#ffffff'][i];
+  const c = t === 'rusty' ? '#7a5638' : METAL[t], d = t === 'rusty' ? '#5b3a28' : '#5f6d78', trim = { rusty: '#5b3a28', iron: '#5f6d78', steel: '#c9a24a', barrow: '#c9a24a', cobalt: '#dfe8f4', star: '#ffd45a', crystal: '#ffffff', comet: '#ffd45a' }[t] || '#ffd45a';
   return [[cyl(.135, .118, .36, 7, c, 0, -.19), box(.05, .3, .04, d, 0, -.19, .125)], [ball(.112, trim, 0, 0, .03, 0, 0, 0, 1, .9, 1), cyl(.118, .098, .28, 7, c, 0, -.17), box(.04, .24, .05, trim, 0, -.17, .1)], [cyl(.275, .31, .15, 9, d, 0, -.03, 0, 0, 0, 0, 1, 1, .84), ...[-.17, 0, .17].map(x => box(.14, .2, .04, c, x, -.12, .25, -.14)), ...[-.17, 0, .17].map(x => box(.14, .2, .04, c, x, -.12, -.25, .14))]];
 }
 function wearLegs(m, g) {
