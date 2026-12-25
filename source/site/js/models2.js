@@ -2,7 +2,7 @@
 Object.assign(GEAR, {
   bow: t => { const c = { rusty: '#7a5a3a', iron: '#8a5a36', steel: '#5b7a56', barrow: '#d9a441', star: '#9fd6e8', crystal: '#c9b2ff' }[t]; return mesh([cyl(.03, .035, .5, 5, c, 0, 0), cyl(.018, .03, .55, 5, c, 0, .47, -.1, -.42), cyl(.03, .018, .55, 5, c, 0, -.47, -.1, .42), cyl(.006, .006, 1.42, 3, '#f3efe2', 0, 0, -.22)]); },
   staff: t => group(mesh([cyl(.03, .042, 1.7, 6, '#5a3d2c', 0, .2), ...[0, 1, 2].map(i => cyl(.018, .03, .3, 4, METAL[t], Math.sin(i * 2.1) * .09, 1.13, Math.cos(i * 2.1) * .09, Math.cos(i * 2.1) * .3, 0, -Math.sin(i * 2.1) * .3))]), mesh([gem(.13, { rusty: '#ffe08a', iron: '#8fe8ff', steel: '#ff9a5a', barrow: '#7ff0d0', star: '#d9b8ff', crystal: '#a8f0ff' }[t], 0, 1.25)], true)),
-  spade: () => mesh([cyl(.03, .035, 1, 6, '#6b4630', 0, .3), box(.26, .34, .04, '#aab4bd', 0, .95)]),
+  spade: (t = 'iron') => mesh([cyl(.03, .035, 1, 6, '#6b4630', 0, .3), box(.26, .34, .04, METAL[t], 0, .95)]),
   helm: t => mesh(helmParts(t))
 });
 function helmParts(t, y = 0) { const c = t === 'rusty' ? '#7a5638' : METAL[t]; return [[place(new THREE.SphereGeometry(.27, 9, 5, 0, 6.3, 0, 1.7), 0, y + .2, -.01), c], cyl(.275, .28, .07, 9, t === 'rusty' ? '#5b3a28' : '#c9a24a', 0, y + .19), box(.05, .2, .04, c, 0, y + .1, .265), box(.05, .3, .4, t === 'star' ? '#ffd45a' : '#b8473a', 0, y + .46, -.05)]; }
@@ -87,6 +87,7 @@ Object.assign(PROPS, {
 // ---------- item pictures ----------
 function fishParts(a, b) { return [ball(.34, a, 0, 0, 0, 0, 0, 0, 1.45, .7, .4), ball(.26, b, 0, -.07, .02, 0, 0, 0, 1.4, .6, .5), [place(new THREE.ConeGeometry(.24, .34, 4), -.58, 0, 0, 0, 0, -1.57, 1, 1, .3), a], ball(.04, '#1d1a1f', .3, .06, .14)]; }
 const SHAPE = {
+  tool: () => [],
   lamp: () => [cyl(.2, .24, .1, 7, '#c9803a', 0, -.3), cyl(.16, .16, .4, 7, '#ffd27a', 0, 0), cyl(.05, .24, .16, 7, '#c9803a', 0, .28), ring(.1, .02, '#c9803a', 0, .44)],
   coins: () => [0, 1, 2, 3, 4].map(i => cyl(.24, .24, .08, 12, i % 2 ? '#f0c64f' : '#d9a637', [0, .03, -.02, .3, .32][i], [0, .08, .16, 0, .08][i], [0, 0, 0, .15, .13][i])),
   flask: c => [ball(.32, c, 0, .1), cyl(.1, .16, .24, 8, '#efe6ee', 0, .46), cyl(.12, .1, .12, 8, '#a8763f', 0, .62)],

@@ -14,7 +14,7 @@ const NOTICE = {
     box.hidden = true; if (this.over) return;
     if ($('updating').hidden) { $('updating').hidden = false; if (G.started) { if (openPanel === 'trade') NET.endTrade('The trade was cancelled for the update.'); G.paused = true; lastCloud = 0; save(); } }
     if (G.started) try { localStorage.setItem('wickmere-resume', String(Date.now())); } catch { }
-    if (left < -170) { this.over = true; $('updating').hidden = true; G.paused = !$('talk').hidden || ['menu', 'shop', 'craft', 'bank', 'market', 'plot', 'build', 'ways'].includes(openPanel); try { localStorage.removeItem('wickmere-resume'); } catch { } if (G.started) log('The update is taking longer than planned. Carry on playing.', '#a8e0ff'); }
+    if (left < -170) { this.over = true; $('updating').hidden = true; G.paused = !$('talk').hidden || ['menu', 'shop', 'bank', 'market', 'plot', 'build', 'ways'].includes(openPanel); try { localStorage.removeItem('wickmere-resume'); } catch { } if (G.started) log('The update is taking longer than planned. Carry on playing.', '#a8e0ff'); }
   },
   resume() { // straight back into the game after an update, instead of the title screen
     let t = 0; try { t = Number(localStorage.getItem('wickmere-resume')) || 0; localStorage.removeItem('wickmere-resume'); } catch { } if (!saved || G.started || Date.now() - t > 240000) return false; begin(saved); banner('Updated', 'Welcome back'); return true;

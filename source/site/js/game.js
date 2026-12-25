@@ -61,7 +61,7 @@ const add = e => { e.area.ents.push(e); e.y = e.area.y(e.x, e.z); return e; };
 function addNode(key, area, x, z, o = {}) { const n = NODES[key]; return add({ ...n, type: 'node', nt: n.type, kind: key, area, x, z, left: n.hits, ...o }); }
 let mobN = 0; const mobById = new Map();
 function addMob(kind, area, x, z, o = {}) {
-  const d = MOBS[kind]; [x, z] = area.nearestFree(x, z) || [x, z];
+  const d = MOBS[kind]; [x, z] = area.nearestFree(x, z) || [x, z]; x = Math.floor(x) + .5; z = Math.floor(z) + .5;
   const e = add({ type: 'mob', kind, d, name: d.name, area, x, z, hx: x, hz: z, r: d.r, h: d.h, hp: d.hp, max: d.hp, m: null, mid: o.minion ? 90000 + mobN++ : mobN++, rot: Math.random() * 6, path: [], state: 'idle', wait: rr(0, 6), atk: 0, act: -1, dead: 0, move: 0, slamT: 4, ...o }); mobById.set(e.mid, e); if (e.minion) wake(e); return e;
 }
 function wake(e) { if (!e.m) e.m = e.d.make(); if (!e.m.root.parent) e.area.root.add(e.m.root); }
@@ -73,7 +73,7 @@ const heroLook = { skin: '#e3b08c', hair: '#5a3320', top: '#3f6f78', sleeve: '#e
 const LOOKS = [['#b8473a', '#3f6f78'], ['#3f5f9a', '#c9a24a'], ['#4f7f45', '#8a6a4a'], ['#8a4a9a', '#4a5068'], ['#d98a2f', '#5a3f34'], ['#2f8f86', '#b8a888'], ['#e98fa8', '#6f5f8a'], ['#3a3442', '#8a2f3a']];
 function makeHero() { const [a, b] = LOOKS[G.look] || LOOKS[0]; scene.remove(P.m.root); Object.assign(heroLook, { cape: a, scarf: a, top: b }); P.m = humanoid(heroLook); scene.add(P.m.root); dressHero(); }
 function sail(n, x, z, c = 25) { if (G.coins < c) return say(`Come back with ${c} coins and we will talk.`, bye()); G.coins -= c; sfx('coin'); show(null); fade(() => { travel(over, ...over.nearestFree(x, z)); banner(n, 'You step off the boat'); save(); }, `Sailing to ${n}`); return null; }
-const P = { type: 'hero', x: 0, z: 27, y: 0, r: .45, h: 1.9, rot: Math.PI, path: [], move: 0, m: humanoid(heroLook), goal: null, job: null, dead: 0, hurtT: 99, repath: 0 };
+const P = { type: 'hero', x: 0, z: 27, y: 0, r: .45, h: 1.9, rot: Math.PI, path: [], move: 0, m: humanoid(heroLook), goal: null, job: null, steps: null, cool: 0, make: null, dead: 0, hurtT: 99, repath: 0 };
 scene.add(P.m.root);
 const lvlOf = x => { let a = 1, b = MAXL; while (a < b) { const m = (a + b + 1) >> 1; XPT[m] <= x ? a = m : b = m - 1; } return a; };
 const skillLvl = k => { const x = G.skills[k], l = lvlOf(x); return { l, x: x - XPT[l], need: l >= MAXL ? 1 : XPT[l + 1] - XPT[l] }; }, L = k => lvlOf(G.skills[k]);
@@ -83,10 +83,15 @@ const ammo = () => ['cometarrow', 'obsidianarrow', 'stararrow', 'cobaltarrow', '
 function stats() {
   const w = G.gear.weapon, style = w ? KIND[w.kind].style : 'melee', b = Object.values(G.gear).reduce((n, g) => n + (g?.boost?.[0] === style ? g.boost[1] : 0), 0); let d = w?.dmg || 2, acc;
   if (style === 'melee') { d += .5 * (L('str') - 1); acc = L('atk'); } else if (style === 'arch') { d += (ITEMS[ammo()]?.dmg || 0) + .55 * (L('arch') - 1); acc = L('arch'); } else { d += spell().dmg + .55 * (L('magic') - 1); acc = L('magic'); }
-  return { style, max: 55 + 5 * L('hp') + bonus('hp'), dmg: d * (1 + (bonus('power') + b) / 100) * (buffed('might') ? 1.2 : 1) * (praying('dawn') ? 1.22 : praying('power2') ? 1.15 : praying({ melee: 'str1', arch: 'eye1', magic: 'mind1' }[style]) ? (style === 'melee' ? 1.08 : 1.1) : 1), acc: acc + (praying('aim') ? 10 : 0), def: (G.gear.armour?.def || 0) + (G.gear.shield?.def || 0) + (G.gear.helm?.def || 0) + (G.gear.legs?.def || 0) + bonus('armour') + Math.round(L('def') * .6), crit: 5 + bonus('crit') + (praying('aim') ? 6 : 0), leech: bonus('leech'), spd: w?.spd || 1, range: w ? KIND[w.kind].range || 0 : 0 };
+  const tk = w ? KIND[w.kind].ticks : 4;
+  return { style, ticks: tk, max: 55 + 5 * L('hp') + bonus('hp'), dmg: d * tk * .6 / (w ? KIND[w.kind].spd : 1) * (1 + (bonus('power') + b) / 100) * (buffed('might') ? 1.2 : 1) * (praying('dawn') ? 1.22 : praying('power2') ? 1.15 : praying({ melee: 'str1', arch: 'eye1', magic: 'mind1' }[style]) ? (style === 'melee' ? 1.08 : 1.1) : 1), acc: acc + (praying('aim') ? 10 : 0), def: (G.gear.armour?.def || 0) + (G.gear.shield?.def || 0) + (G.gear.helm?.def || 0) + (G.gear.legs?.def || 0) + bonus('armour') + Math.round(L('def') * .6), crit: 5 + bonus('crit') + (praying('aim') ? 6 : 0), leech: bonus('leech'), spd: w?.spd || 1, range: w ? KIND[w.kind].range || 0 : 0 };
 }
-function dressHero(tool) {
-  const w = G.gear.weapon; hold(P.m, 'grip', tool ? (tool === 'axe' ? GEAR.axe('iron') : GEAR[tool]()) : w ? GEAR[w.kind](w.tier) : null);
+// the best tool you carry for a job: from your bag, or an axe you hold or carry
+const AXESP = { rusty: .9, iron: 1, steel: 1.2, barrow: 1.35, star: 1.5, crystal: 1.8 }, ACTSKILL = { chop: 'wood', mine: 'mine', fish: 'fish', dig: 'dig' };
+function toolFor(act) { let best = null; const l = L(ACTSKILL[act]), see = o => { if (!best || o.sp > best.sp) best = o; }; for (const s of G.bag) { const t = s.id && TOOLS[s.id]; if (t?.act === act && t.lvl <= l) see(t); if (act === 'chop' && s.gear?.kind === 'axe') see({ k: 'axe', t: s.gear.tier, sp: AXESP[s.gear.tier] }); } const w = G.gear.weapon; if (act === 'chop' && w?.kind === 'axe') see({ k: 'axe', t: w.tier, sp: AXESP[w.tier] }); return best; }
+function noTool(act) { const low = G.bag.some(s => TOOLS[s.id]?.act === act); log(low ? 'Your skill is too low for the tool you carry.' : `You need ${TOOLFOR[act]} in your bag${act === 'chop' ? ', or an axe,' : ''} to do that. ${{ chop: 'Bram and Odo sell them.', mine: 'Bram sells them.', fish: 'Odo sells them.', dig: 'Bram and Gretta sell them.' }[act]}`, '#ffb08f'); }
+function dressHero(tool, tier = 'iron') {
+  const w = G.gear.weapon; hold(P.m, 'grip', tool ? GEAR[tool](tier) : w ? GEAR[w.kind](w.tier) : null);
   hold(P.m, 'off', G.gear.shield && !tool ? GEAR.shield(G.gear.shield.tier) : null); wearBody(P.m, G.gear.armour); wearHelm(P.m, G.gear.helm?.tier); wearLegs(P.m, G.gear.legs); P.tool = tool || null;
 }
 
@@ -104,14 +109,14 @@ function useSlot(i) {
   const s = G.bag[i]; if (!s) return;
   if (s.gear) { const g = s.gear, [k, l] = gearReq(g), old = G.gear[g.slot]; if (L(k) < l) return log(`You need ${SKILLS[k].n} level ${l} to use that.`, '#ffb08f'); G.gear[g.slot] = g; if (old) G.bag[i] = { gear: old }; else G.bag.splice(i, 1); G.hp = Math.min(G.hp, stats().max); dressHero(); sfx('equip'); changed(); return; }
   const t = ITEMS[s.id]; if (t.heal) return drink(s.id); if (t.buff) { take(s.id, 1); G.buff[t.buff] = 180; sfx('drink'); burst(P.x, P.y + 1, P.z, '#ffe08a', 14, 2); return log(`${t.name}: ${t.desc}`); }
-  if (t.sip) { if (G.cd.potion > 0) return log('Wait a moment before the next one.'); take(s.id, 1); G.cd.potion = 5; sfx('drink'); if (t.sip === 'energy') G.energy = 100; else G.faith = Math.min(faithMax(), G.faith + 25); return log(t.sip === 'energy' ? 'Your legs feel fresh again.' : 'You feel your prayers grow stronger.'); }
+  if (t.sip) { if (G.cd.potion > 0) return log('Wait a moment before the next one.'); take(s.id, 1); G.cd.potion = 1.8; sfx('drink'); if (t.sip === 'energy') G.energy = 100; else G.faith = Math.min(faithMax(), G.faith + 25); return log(t.sip === 'energy' ? 'Your legs feel fresh again.' : 'You feel your prayers grow stronger.'); }
   if (t.bury) { if (P.job) return; take(s.id, 1); sfx('dig'); addSkill('devo', t.bury); burst(P.x, P.y + .2, P.z, '#8a6a4a', 8, 2); G.faith = Math.min(faithMax(), G.faith + 1); return; }
   if (t.fire) return lightFire(s.id); if (s.id === 'map') return readMap(); if (SEEDS[s.id]) return log('Click a farm plot to plant seeds.'); log(t.desc);
 }
 function unequip(slot) { const g = G.gear[slot]; if (!g) return; if (G.bag.length >= BAG) return log('Your bag is full.', '#ffb08f'); delete G.gear[slot]; G.bag.push({ gear: g }); G.hp = Math.min(G.hp, stats().max); dressHero(); sfx('equip'); changed(); }
 function drink(id) {
   if (G.cd.potion > 0) return log('Wait a moment before the next one.'); if (G.hp >= stats().max) return log('You are already at full health.');
-  if (!take(id, 1)) return; heal(ITEMS[id].heal); G.cd.potion = 5; sfx('drink'); burst(P.x, P.y + 1, P.z, '#ff8f8f', 12, 2);
+  if (!take(id, 1)) return; heal(ITEMS[id].heal); G.cd.potion = 1.8; P.cool = Math.max(P.cool, 3); sfx('drink'); burst(P.x, P.y + 1, P.z, '#ff8f8f', 12, 2);
 }
 const HEALS = Object.keys(ITEMS).filter(k => ITEMS[k].heal).sort((a, b) => ITEMS[a].heal - ITEMS[b].heal), foodCount = () => HEALS.reduce((n, k) => n + count(k), 0);
 const quickPotion = () => { const id = HEALS.filter(count); if (!id.length) return log('You have nothing to drink or eat. Cook some food, or buy potions from Odo.'); const miss = stats().max - G.hp; drink(id.find(k => ITEMS[k].heal >= miss * .8) || id[id.length - 1]); };
@@ -153,7 +158,7 @@ function updateSlams(dt) {
 }
 const loot = [];
 // Things on the ground: they lie where they fall, matching items join into one stack, and you pick them up yourself.
-const FLAT = ['fish', 'feather', 'arrow', 'scroll', 'bones', 'key', 'wheat', 'flower', 'ring', 'amulet', 'root'];
+const FLAT = ['tool', 'fish', 'feather', 'arrow', 'scroll', 'bones', 'key', 'wheat', 'flower', 'ring', 'amulet', 'root'];
 const lootName = l => l.coins ? `${l.coins.toLocaleString()} coins` : l.gear ? l.gear.name : ITEMS[l.id].name + (l.n > 1 ? ` x${l.n.toLocaleString()}` : ''), lootColor = l => l.coins ? '#ffe08a' : l.gear ? RARITY[l.gear.rarity].c : ITEMS[l.id].quest ? '#ffd45a' : '#f6ecd9';
 function dropLoot(x, z, l) {
   const A = G.area; [x, z] = A.nearestFree(x, z, P.x, P.z) || [P.x, P.z]; if (l.id && !(l.n > 0)) l = { ...l, n: 1 };
@@ -163,7 +168,7 @@ function dropLoot(x, z, l) {
   const e = { ...l, type: 'loot', verb: 'Take', x, z, y: A.y(x, z), r: .55, h: .4, reach: 1.25, m: null, model: m, t: 0, area: A }; e.name = lootName(e); m.position.set(x, e.y + 1.1, z); loot.push(e); actT = 0; if (l.gear?.rarity > 1) sfx('rare'); return e;
 }
 function itemModel(l) { return l.coins ? mesh(SHAPE.coins()) : l.gear ? gearModel(l.gear) : modelOf(l.id); }
-function modelOf(id) { const i = ITEMS[id], [s, ...a] = i.shape; return mesh(SHAPE[s](...a), !!i.glow); }
+function modelOf(id) { const i = ITEMS[id], [s, ...a] = i.shape; if (TOOLS[id]) return GEAR[TOOLS[id].k](TOOLS[id].t); return mesh(SHAPE[s](...a), !!i.glow); }
 function removeLoot(l) { l.gone = 1; l.dead = 1; l.area.root.remove(l.model); l.model.traverse(o => o.geometry?.dispose()); loot.splice(loot.indexOf(l), 1); active = active.filter(o => o !== l); if (l.tag) { l.tag.remove(); l.tag = null; } }
 function updateLoot(dt) { for (let i = loot.length - 1; i >= 0; i--) { const l = loot[i]; l.t += dt; if (l.t < .5) { const f = clamp(l.t / .3, 0, 1); l.model.position.y = l.y + 1.1 * (1 - f * f); } else l.model.position.y = l.y; if (l.t > 240 && !(l.id && ITEMS[l.id].quest)) removeLoot(l); } }
 function takeLoot(l) { // pick up one stack, or as much of it as fits
@@ -191,7 +196,7 @@ function hitMob(e, mult = 1) {
   if (Math.random() > clamp(.86 + (s.acc - e.d.lvl) * .012, .45, .98)) { floater(e, 'miss', 'miss'); return sfx('swing'); }
   const crit = Math.random() * 100 < s.crit, v = Math.max(1, Math.round(s.dmg * mult * rr(.8, 1.2) * (crit ? 1.8 : 1))), real = Math.min(v, e.hp);
   NET.hit(e, real); e.hp -= v; e.flash = .14; floater(e, v, crit ? 'crit' : 'hit'); burst(e.x, e.y + e.h * .6, e.z, e.kind === 'skeleton' || e.kind === 'king' ? '#e8e0c8' : e.kind === 'wight' ? '#8fe8ff' : e.kind === 'golem' ? '#d3ab6d' : e.kind === 'treant' ? '#6fae52' : '#e2584a', crit ? 14 : 7, 3); sfx(crit ? 'crit' : 'hit');
-  if (s.leech) heal(s.leech); if (crit && !calm) cam.shake = Math.max(cam.shake, .18);
+  if (s.leech) heal(s.leech * 2); if (crit && !calm) cam.shake = Math.max(cam.shake, .18);
   const x = real * 3.6; if (s.style === 'arch') addSkill('arch', x, true); else if (s.style === 'magic') addSkill('magic', x + spell().lvl * .5, true); else if (G.style === 'all') ['atk', 'str', 'def'].forEach(k => addSkill(k, x / 2, true)); else addSkill(G.style, x, true); addSkill('hp', real * 1.6, true);
   if (e.hp <= 0) killMob(e);
 }
@@ -225,81 +230,127 @@ function quickPray() { if (G.pray.length) { G.pray = []; sfx('unpray'); return c
 function skill(n) {
   if (P.dead || G.paused || !G.started || P.vault) return; if (n === 4) return quickPotion(); if (n === 5) return quickPray();
   const lv = [1, 6, 12][n - 1]; if (combatLvl() < lv) return log(`That skill unlocks at combat level ${lv}.`); if (G.cd[n] > 0) return;
-  if (n === 1) { const t = P.goal?.e?.type === 'mob' ? P.goal.e : nearestMob(8); if (!t) return log('No enemy close enough.'); P.goal = { e: t }; P.strike = true; if (Math.hypot(t.x - P.x, t.z - P.z) < 2 + t.r) P.wait = 0; G.cd[1] = 6; }
-  if (n === 2) { if (P.job) return; G.cd[2] = 10; P.path = []; P.spinT = .5; sfx('spin'); P.job = { act: 'spin', t: 0, dur: .55, at: .4, fn: () => { ents.here.filter(e => e.type === 'mob' && !e.dead && Math.hypot(e.x - P.x, e.z - P.z) < 3.8 + e.r).forEach(e => hitMob(e, 1.6)); burst(P.x, P.y + .8, P.z, '#ffe9b0', 24, 6); } }; }
+  if (n === 1) { const t = P.goal?.e?.type === 'mob' ? P.goal.e : nearestMob(8); if (!t) return log('No enemy close enough.'); P.goal = { e: t }; P.strike = true; if (Math.hypot(t.x - P.x, t.z - P.z) < 2 + t.r) P.cool = 0; G.cd[1] = 6; }
+  if (n === 2) { if (P.job) return; G.cd[2] = 10; P.path = []; P.spinT = .5; sfx('spin'); P.job = { act: 'spin', t: 0, dur: .55, at: .4, fn: () => { ents.here.filter(e => e.type === 'mob' && !e.dead && Math.hypot(e.x - P.x, e.z - P.z) < 3.8 + e.r).forEach(e => hitMob(e, .8)); burst(P.x, P.y + .8, P.z, '#ffe9b0', 24, 6); } }; }
   if (n === 3) { if (G.hp >= stats().max) return log('You are already at full health.'); G.cd[3] = 28; heal(stats().max * .35); sfx('drink'); burst(P.x, P.y + 1, P.z, '#a8f0a0', 24, 3); }
 }
 const nearestMob = r => ents.here.filter(e => e.type === 'mob' && !e.dead).map(e => [Math.hypot(e.x - P.x, e.z - P.z), e]).filter(a => a[0] < r).sort((a, b) => a[0] - b[0])[0]?.[1];
 
-const keys = {}; const keysMove = () => keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD, runSpeed = () => 5.6 * (1 + L('agil') * .006) * (buffed('speed') ? 1.25 : 1);
+const keys = {}; const keysMove = () => keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD;
 const nearCosy = () => G.area === over && (fires.some(f => Math.hypot(f.x - P.x, f.z - P.z) < 4) || ents.here.some(e => e.name === 'Campfire' && Math.hypot(e.x - P.x, e.z - P.z) < 4));
 function toggleRun() { if (!G.run && G.energy < 1) return log('Catch your breath first.'); G.run = !G.run; sfx('step'); changed(); }
-function updateHero(dt) {
-  const s = stats(); P.hurtT += dt; P.wait = Math.max(0, (P.wait || 0) - dt); for (const k in G.cd) if (G.cd[k] > 0) G.cd[k] -= dt; for (const k in G.buff) if (G.buff[k] > 0) { G.buff[k] -= dt; if (G.buff[k] <= 0) { log(`Your ${{ might: 'Might', stone: 'Stone', speed: 'Hare' }[k]} potion has worn off.`); changed(); } }
+// ---------- the 0.6 second tick ----------
+// Everything that matters happens on a tick: moving, attacking, gathering, making, eating and praying. In between, the picture glides.
+const TICK = .6, queue = [];
+const act = fn => { if (!G.started || G.paused) return fn(); if (queue.length < 28) queue.push(fn); }; // what you click waits for the next tick
+const endOf = e => e.steps ? e.steps[e.steps.length - 1] : [e.x, e.z];
+const arrive = e => { if (e.steps) { [e.x, e.z] = endOf(e); e.steps = null; } };
+function runTicks(dt) { G.tk = (G.tk || 0) + dt; while (G.tk >= TICK - 1e-4) { G.tk = Math.max(0, G.tk - TICK); gameTick(); } }
+function gameTick() {
+  G.tickN = (G.tickN || 0) + 1; arrive(P); const mobs = ents.here.filter(e => e.type === 'mob' && !e.dead); mobs.forEach(arrive); heroTick(); if (G.paused) return;
+  for (const e of mobs) if (!e.pup && !e.dead) mobTick(e, mobs);
+}
+function glide(e, dt, turn = 14) { // the picture between two ticks
+  if (!e.steps) return false; const n = e.steps.length - 1, q = clamp((G.tk || 0) / TICK, 0, 1) * n, i = Math.min(n - 1, Math.floor(q)), a = e.steps[i], b = e.steps[i + 1]; e.x = lerp(a[0], b[0], q - i); e.z = lerp(a[1], b[1], q - i); face(e, e.x + b[0] - a[0], e.z + b[1] - a[1], dt, turn); return true;
+}
+function nextTile(o, x, z) { // the next single tile on a path
+  for (let k = 0; k < 4; k++) {
+    const p = o.path[0]; if (!p) return null; const far = Math.max(Math.abs(p[0] - x), Math.abs(p[1] - z)); if (far < .05) { o.path.shift(); continue; }
+    if (far <= 1.05) return o.path.shift(); const r = G.area.path(x, z, p[0], p[1], 220000, true); o.path.shift(); if (r.length) { o.path.unshift(...r); if (Math.max(Math.abs(r[0][0] - x), Math.abs(r[0][1] - z)) > 1.6) return o.path.shift(); return o.path.shift(); }
+  } return null;
+}
+function heroTick() {
+  P.cool = Math.max(0, P.cool - 1); { const j = P.job; if (j && j.t >= j.dur - .08) { if (!j.done) { j.done = true; j.fn(); } if (P.job === j) P.job = null; } }
+  if (P.dead || P.vault) { queue.length = 0; return; } for (const f of queue.splice(0)) f(); if (P.dead || P.vault || G.paused) return;
+  const run = G.run && G.energy > 0, n = run ? buffed('speed') ? 3 : 2 : 1, steps = [[P.x, P.z]], A = G.area; P.ran = run;
+  if (keysMove()) {
+    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    if (f || r) { P.goal = P.make = null; P.path = []; if (P.job?.act !== 'spin') P.job = null; const a = Math.atan2(-Math.sin(cam.yaw) * f + Math.cos(cam.yaw) * r, -Math.cos(cam.yaw) * f - Math.sin(cam.yaw) * r), dx = Math.abs(Math.sin(a)) > .38 ? Math.sign(Math.sin(a)) : 0, dz = Math.abs(Math.cos(a)) > .38 ? Math.sign(Math.cos(a)) : 0;
+      for (let i = 0; i < n; i++) { const [x, z] = steps[steps.length - 1], cx = Math.floor(x) + .5, cz = Math.floor(z) + .5, ok = (p, q) => (p || q) && A.free(cx + p, cz + q) && (!p || !q || (A.free(cx + p, cz) && A.free(cx, cz + q))), go = [[dx, dz], [dx, 0], [0, dz]].find(([p, q]) => ok(p, q)); if (!go) break; steps.push([cx + go[0], cz + go[1]]); } }
+  } else if (P.goal?.e) { if (!P.job) heroGoal(n, steps); }
+  else if (P.path.length && !P.job) { for (let i = 0; i < n; i++) { const [x, z] = steps[steps.length - 1], p = nextTile(P, x, z); if (!p) break; steps.push(p); } }
+  if (steps.length > 1) { P.steps = steps; P.make = null; if (openPanel === 'craft') show(null); } else if (P.make) makeTick();
+}
+function heroGoal(n, steps) {
+  const g = P.goal, e = g.e, s = stats(), A = G.area, live = ['mob', 'folk', 'peer'].includes(e.type) || !!(e.type === 'node' && e.m), [ex, ez] = e.type === 'mob' ? endOf(e) : [e.x, e.z], dist = (x, z) => Math.hypot(ex - x, ez - z);
+  const reach = (x, z) => e.type === 'peer' ? 2.2 : e.type === 'mob' ? (s.range && A.clear(x, z, ex, ez) ? s.range : 1.35) + e.r : e.reach, near = (x, z) => dist(x, z) <= reach(x, z), d = dist(P.x, P.z);
+  if (e.dead || (e.type === 'node' && e.gone) || e.area !== A) { P.goal = null; P.path = []; return; }
+  if (!near(P.x, P.z) && !(!live && g.tried && !P.path.length && d < reach(P.x, P.z) + 1.6)) {
+    if (live || !g.tried) { P.path = A.path(P.x, P.z, ex, ez, 60000, true); if (!live) g.tried = true; }
+    if (!P.path.length) { if (d > reach(P.x, P.z) + 1.6 || (g.stuck = (g.stuck || 0) + 1) > 4) { P.goal = null; log("You can't get there."); } return; }
+    for (let i = 0; i < n; i++) { const [x, z] = steps[steps.length - 1], p = nextTile(P, x, z); if (!p) break; steps.push(p); if (near(...p)) { P.path = []; break; } } return;
+  }
+  P.path = [];
+  if (e.type === 'mob') { if (P.tool) dressHero(); if (P.cool <= 0) attack(e, s, reach(P.x, P.z)); }
+  else if (e.type === 'node') gather(e);
+  else if (e.type === 'peer' && g.verb === 'follow') {} else { P.goal = null; if (e.type === 'loot') { const ok = takeLoot(e); if (ok && g.verb === 'all') { const n = nearLoot(12); if (n) P.goal = { e: n, verb: 'all' }; } } else if (e.type === 'peer') NET.trade(e); else if (e.type === 'npc') openTalk(e); else if (e.type === 'folk') g.verb === 'steal' ? pickpocket(e) : openTalk(e); else if (g.verb === 'steal') robStall(e); else e.use(e); }
+}
+// making things at an anvil, campfire, bench and so on: one every few ticks, until you run out or walk away
+const MAKETICKS = { anvil: 4, fire: 3, cauldron: 3, bench: 3, loom: 3, altar: 3 };
+function startMake(i, all) { P.goal = null; P.path = []; P.make = { i, st: station, left: all ? 500 : 1, wait: 0, n: 0 }; }
+function makeTick() {
+  const m = P.make; if (openPanel !== 'craft') station = m.st; if (m.wait > 0 && --m.wait === 0) { const st = station; station = m.st; const ok = make(m.i); station = st; m.left--; m.n++; if (!ok || m.left <= 0) { P.make = null; return; } }
+  if (m.wait === 0) { const x = RECIPES[m.st].list[m.i]; if (L(x.skill) < x.lvl || !Object.entries(x.need).every(([k, q]) => count(k) >= q)) { if (m.n) log('You have run out of materials.'); P.make = null; return; } m.wait = MAKETICKS[m.st]; P.job = { act: 'chop', t: 0, dur: m.wait * TICK, loops: 2, at: 2, fn() { } }; }
+}
+function updateHero(dt) { // every frame: timers, health, and the picture
+  const s = stats(); P.hurtT += dt; for (const k in G.cd) if (G.cd[k] > 0) G.cd[k] -= dt; for (const k in G.buff) if (G.buff[k] > 0) { G.buff[k] -= dt; if (G.buff[k] <= 0) { log(`Your ${{ might: 'Might', stone: 'Stone', speed: 'Hare' }[k]} potion has worn off.`); changed(); } }
   if (G.pray.length) { G.faith -= dt * G.pray.reduce((n, id) => n + PRAY[id].cost, 0) * .1; if (praying('mend') && G.hp < s.max && !P.dead) G.hp = Math.min(s.max, G.hp + s.max * .012 * dt); if (G.faith <= 0) { G.faith = 0; G.pray = []; sfx('unpray'); log('You are out of prayer points. Pray at a shrine, bury bones or drink a prayer potion.', '#ffb08f'); changed(); } }
-  let moving = 0, act = -1, verb; const running = G.run && G.energy > 0, spd = running ? runSpeed() : 3.3;
-  if (P.dead) { P.dead = Math.min(.7, P.dead + dt); }
-  else if (P.vault) { const v = P.vault; v.t += dt / v.dur; const f = clamp(v.t, 0, 1); P.x = lerp(v.a[0], v.b[0], f); P.z = lerp(v.a[1], v.b[1], f); face(P, v.b[0], v.b[1], dt, 20); moving = 1; if (f >= 1) { P.vault = null; v.fn(); } }
+  let moving = 0, act = -1, verb; const running = !!P.ran && G.run;
+  if (P.dead) { P.dead = Math.min(.7, P.dead + dt); P.steps = null; }
+  else if (P.vault) { const v = P.vault; P.steps = null; v.t += dt / v.dur; const f = clamp(v.t, 0, 1); P.x = lerp(v.a[0], v.b[0], f); P.z = lerp(v.a[1], v.b[1], f); face(P, v.b[0], v.b[1], dt, 20); moving = 1; if (f >= 1) { P.vault = null; v.fn(); } }
   else {
     if (P.hurtT > 6 && G.hp < s.max) G.hp = Math.min(s.max, G.hp + s.max * .025 * dt);
-    if (keysMove() && !G.paused) {
-      const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-      if (f || r) { P.goal = null; if (P.job?.act !== 'spin') P.job = null; P.path = []; const a = Math.atan2(-Math.sin(cam.yaw) * f + Math.cos(cam.yaw) * r, -Math.cos(cam.yaw) * f - Math.sin(cam.yaw) * r), st = spd * dt, nx = P.x + Math.sin(a) * st, nz = P.z + Math.cos(a) * st, A = G.area, ok = (x, z) => A.free(x + Math.sin(a) * .25, z + Math.cos(a) * .25);
-        if (ok(nx, nz)) { P.x = nx; P.z = nz; } else if (ok(nx, P.z)) P.x = nx; else if (ok(P.x, nz)) P.z = nz; face(P, P.x + Math.sin(a), P.z + Math.cos(a), dt, 14); moving = 1; }
-    }
-    const g = P.goal;
-    if (P.job) { const j = P.job; j.t += dt; act = j.t / j.dur; verb = j.act; if (!j.done && act >= j.at) { j.done = true; j.fn(); } if (act >= 1) { P.job = null; act = -1; } if (g?.e && j.act !== 'spin') face(P, g.e.x, g.e.z, dt); }
-    if (!P.job && g?.e && P.goal === g) {
-      const e = g.e, d = Math.hypot(e.x - P.x, e.z - P.z), far = e.type === 'mob' && s.range && G.area.clear(P.x, P.z, e.x, e.z), reach = e.type === 'peer' ? 2.2 : e.type === 'mob' ? (far ? s.range : 1.35) + e.r : e.reach, live = e.type === 'mob' || e.type === 'folk' || e.type === 'peer';
-      if (e.dead || (e.type === 'node' && e.gone) || e.area !== G.area) { P.goal = null; P.path = []; }
-      else if (d > reach && !(!live && g.tried && !P.path.length && d < reach + 1.6)) { P.repath -= dt; if (P.repath <= 0 || (!P.path.length && !g.tried)) { P.repath = live ? .4 : 5; P.path = G.area.path(P.x, P.z, e.x, e.z); if (!live) g.tried = true; } if (!P.path.length && g.tried && d > reach + 1.6) { P.goal = null; log("You can't get there."); } }
-      else { P.path = []; face(P, e.x, e.z, dt);
-        if (e.type === 'mob') { if (P.tool) dressHero(); if (P.wait <= 0) attack(e, s, reach); }
-        else if (e.type === 'node') gather(e);
-        else if (e.type === 'peer' && g.verb === 'follow') {} else { P.goal = null; if (e.type === 'loot') { const ok = takeLoot(e); if (ok && g.verb === 'all') { const n = nearLoot(12); if (n) P.goal = { e: n, verb: 'all' }; } } else if (e.type === 'peer') NET.trade(e); else if (e.type === 'npc') openTalk(e); else if (e.type === 'folk') g.verb === 'steal' ? pickpocket(e) : openTalk(e); else if (g.verb === 'steal') robStall(e); else e.use(e); } }
-    }
-    if (!P.job && !keysMove() && walk(P, spd, dt)) moving = 1;
+    if (P.job) { const j = P.job, g = P.goal; j.t += dt; const q = j.t / j.dur * (j.loops || 1); act = j.loops ? q % 1 : q; verb = j.act; if (j.loops && Math.floor(q + .5) > (j.beats || 0) && q < j.loops) { j.beats = Math.floor(q + .5); j.beat?.(); } if (!j.done && j.t / j.dur >= j.at) { j.done = true; j.fn(); } if (j.t >= j.dur) { if (!j.done && j.at <= 1) { j.done = true; j.fn(); } if (P.job === j) P.job = null; act = -1; } if (g?.e && j.act !== 'spin') face(P, g.e.x, g.e.z, dt); }
+    if (glide(P, dt)) moving = 1; else if (!P.job && P.goal?.e?.type === 'mob') face(P, P.goal.e.x, P.goal.e.z, dt);
   }
   P.move = lerp(P.move, moving, Math.min(1, dt * 14)); P.y = G.area.y(P.x, P.z) + (P.vault ? Math.sin(clamp(P.vault.t, 0, 1) * Math.PI) ** .6 * P.vault.h : 0); place3(P);
   if (P.spinT > 0) { P.spinT -= dt; P.m.root.rotation.y += (.5 - P.spinT) * 25; }
-  animate(P.m, { move: P.move, act, verb, dead: P.dead, guard: !!nearFight, rate: running ? spd / 5.1 : .72, tip: 1 }, G.time, dt);
-  if (moving && running && !P.vault) { G.energy = Math.max(0, G.energy - dt * 1.5 * (1 - L('agil') * .006) * (praying('swift') ? .5 : 1) * (buffed('speed') ? .6 : 1)); if (!G.energy) { G.run = false; log('You are out of breath. You will walk until you switch running back on.', '#ffb08f'); changed(); } } else if (!P.dead) G.energy = Math.min(100, G.energy + dt * (moving ? .9 : 2.2) * (1 + L('agil') * .012) * (nearCosy() ? 3 : 1));
-  if (moving) { P.stepT = (P.stepT || 0) - dt; if (P.stepT < 0) { P.stepT = .33; sfx('step'); } }
+  animate(P.m, { move: P.move, act, verb, dead: P.dead, guard: !!nearFight, rate: running ? buffed('speed') ? 1.15 : .86 : .56, tip: 1 }, G.time, dt);
+  if (moving && running && !P.vault) { G.energy = Math.max(0, G.energy - dt * .95 * (1 - L('agil') * .006) * (praying('swift') ? .5 : 1) * (buffed('speed') ? .6 : 1)); if (!G.energy) { G.run = false; log('You are out of breath. You will walk until you switch running back on.', '#ffb08f'); changed(); } } else if (!P.dead) G.energy = Math.min(100, G.energy + dt * (moving ? .9 : 2.2) * (1 + L('agil') * .012) * (nearCosy() ? 3 : 1));
+  if (moving) { P.stepT = (P.stepT || 0) - dt; if (P.stepT < 0) { P.stepT = running ? .3 : .6; sfx('step'); } }
 }
 function attack(e, s, reach) {
-  const big = P.strike, m = big ? 2.3 : 1; P.strike = false; P.wait = s.spd; let fn;
+  const big = P.strike, m = big ? 1.55 : 1; P.strike = false; P.cool = s.ticks; let fn;
   if (s.style === 'arch') { const a = ammo(); if (!a) { P.goal = null; return log('You are out of arrows. Ivo sells them, or make some at a workbench.', '#ffb08f'); } take(a, 1); fn = () => { sfx('bow'); shoot(P, e, null, big, () => { hitMob(e, m); if (Math.random() < .5) dropLoot(e.x + rr(-1, 1), e.z + rr(-1, 1), { id: a, n: 1 }); }); }; }
   else if (s.style === 'magic') { const sp = spell(); if (sp.rune) take(sp.rune, 1); fn = () => { sfx('zap'); shoot(P, e, sp.c, big, () => { if (sp.slow) e.slow = 2.5; hitMob(e, m); burst(e.x, e.y + 1, e.z, sp.c, 12, 4); }); }; }
   else { sfx('swing'); fn = () => { if (Math.hypot(e.x - P.x, e.z - P.z) < reach + 1) hitMob(e, m); if (big) burst(e.x, e.y + 1, e.z, '#ffd45a', 18, 5); }; }
-  P.job = { act: 'attack', t: 0, dur: Math.min(.62, s.spd * .7), at: .5, fn };
+  P.job = { act: 'attack', t: 0, dur: TICK, at: .5, fn };
 }
 function gather(e) {
   const l = L(e.skill); if (l < e.lvl) { P.goal = null; return log(`You need ${SKILLS[e.skill].n} level ${e.lvl} for that.`, '#ffb08f'); } if (room(e.item) < (e.yield || 1)) { P.goal = null; return log('Your bag is full. Use a bank to store things.', '#ffb08f'); }
-  const tool = { chop: 'axe', mine: 'pick', fish: 'rod', dig: 'spade' }[e.act]; if (P.tool !== (tool || 'none')) { dressHero(tool); if (!tool) { hold(P.m, 'grip', null); P.tool = 'none'; } }
-  P.job = { act: e.act === 'fish' ? 'fish' : 'chop', t: 0, dur: (e.act === 'fish' ? 1.25 : .85) / (1 + Math.min(1.2, (l - e.lvl) * .02)), at: .52, fn: () => {
-    if (e.gone) return; sfx({ snare: 'pick' }[e.act] || e.act);
-    if (e.act === 'snare' && Math.random() < .3 - (l - e.lvl) * .01) { floater(P, 'It got away', 'miss'); e.dash = .6; e.dir = rr(0, 6.3); return; } e.left--;
-    if (e.act === 'chop') burst(e.x, e.y + 1.2, e.z, '#d9b17c', 6, 2.4); if (e.act === 'mine') burst(e.x, e.y + .9, e.z, '#c9c0b6', 8, 3); if (e.act === 'fish') burst(e.x, WATER + .1, e.z, '#dff6ff', 5, 1.6); if (e.act === 'dig') burst(e.x, e.y + .2, e.z, '#8a6a4a', 8, 2.6); e.shake = .25; if (e.left > 0) return;
-    const n = (e.yield || 1) * (Math.random() < Math.min(.6, (l - e.lvl) * .015) ? 2 : 1); gain(e.item, n); if (e.extra) gain(...e.extra); addSkill(e.skill, e.xp);
-    if (e.act === 'mine' && Math.random() < .05 + l * .0006) gain(l > 25 && Math.random() < .35 ? 'garnet' : 'quartz', 1); if (e.act === 'dig' && Math.random() < .14) { gain('map', 1); log('You found a treasure map. Open your bag and click it.', '#ffe08a'); }
-    e.gone = e.regrow * rr(.8, 1.3); e.fall = 0; P.goal = null; const next = ents.here.filter(o => o.kind === e.kind && !o.gone && o !== e).map(o => [Math.hypot(o.x - P.x, o.z - P.z), o]).filter(a => a[0] < 9).sort((a, b) => a[0] - b[0])[0]; if (next) P.goal = { e: next[1] };
+  const again = () => { const next = ents.here.filter(o => o.kind === e.kind && !o.gone && o !== e).map(o => [Math.hypot(o.x - P.x, o.z - P.z), o]).filter(a => a[0] < 9).sort((a, b) => a[0] - b[0])[0]; P.goal = next ? { e: next[1] } : null; };
+  const puff = () => { sfx({ snare: 'pick' }[e.act] || e.act); if (e.act === 'chop') burst(e.x, e.y + 1.2, e.z, '#d9b17c', 6, 2.4); if (e.act === 'mine') burst(e.x, e.y + .9, e.z, '#c9c0b6', 8, 3); if (e.act === 'fish') burst(e.x, WATER + .1, e.z, '#dff6ff', 5, 1.6); if (e.act === 'dig') burst(e.x, e.y + .2, e.z, '#8a6a4a', 8, 2.6); e.shake = .25; };
+  if (TOOLFOR[e.act]) { // tool work: try every 4 ticks, and stay until it runs out
+    const tool = toolFor(e.act); if (!tool) { P.goal = null; return noTool(e.act); } if (P.tool !== tool.k || P.toolT !== tool.t) { dressHero(tool.k, tool.t); P.toolT = tool.t; }
+    if (!(e.stock > 0)) e.stock = Math.round(rr(...{ chop: [6, 12], mine: [5, 9], fish: [14, 28], dig: [4, 7] }[e.act]));
+    P.job = { act: e.act === 'fish' ? 'fish' : 'chop', t: 0, dur: 4 * TICK, loops: e.act === 'fish' ? 1 : 2, at: 1, beat: puff, fn: () => {
+      if (e.gone) return again(); if (Math.random() > clamp(.55 * tool.sp + (l - e.lvl) * .012, .5, .96)) return;
+      const n = (e.yield || 1) * (Math.random() < Math.min(.6, (l - e.lvl) * .015) ? 2 : 1); gain(e.item, n); addSkill(e.skill, e.xp);
+      if (e.act === 'mine' && Math.random() < .05 + l * .0006) gain(l > 25 && Math.random() < .35 ? 'garnet' : 'quartz', 1); if (e.act === 'dig' && Math.random() < .14) { gain('map', 1); log('You found a treasure map. Open your bag and click it.', '#ffe08a'); }
+      if (--e.stock > 0) return; e.stock = 0; e.gone = e.regrow * rr(.8, 1.3); e.fall = 0; log({ chop: 'The tree falls.', mine: 'This rock is empty for now.', fish: 'The fish have moved on.', dig: 'There is nothing left here for now.' }[e.act], '#cdbcc9'); again();
+    } }; return;
+  }
+  if (P.tool !== 'none') { dressHero(); hold(P.m, 'grip', null); P.tool = 'none'; }
+  P.job = { act: 'chop', t: 0, dur: e.act === 'snare' ? 2 * TICK : TICK, at: .6, fn: () => {
+    if (e.gone) return; puff(); if (e.act === 'snare' && Math.random() < .3 - (l - e.lvl) * .01) { floater(P, 'It got away', 'miss'); e.dash = .6; e.dir = rr(0, 6.3); return; } e.left--; if (e.left > 0) return;
+    const n = (e.yield || 1) * (Math.random() < Math.min(.6, (l - e.lvl) * .015) ? 2 : 1); gain(e.item, n); if (e.extra) gain(...e.extra); addSkill(e.skill, e.xp); e.gone = e.regrow * rr(.8, 1.3); e.fall = 0; again();
   } };
 }
 // ---------- thieving, running courses, fires, maps, farming, building ----------
 function pickpocket(e) {
   const f = FOLK[e.folk], l = L('thief'); if (l < f.lvl) return log(`You need Thieving level ${f.lvl} to rob a ${f.n.toLowerCase()}.`, '#ffb08f'); if (P.stun > G.time) return log('Wait until they calm down.');
-  P.job = { act: 'chop', t: 0, dur: .7, at: .55, fn: () => { if (Math.random() < clamp(.62 + (l - f.lvl) * .012, .5, .95)) { const c = Math.round(rr(...f.coins)); G.coins += c; log(`You lift ${c} coins from the ${f.n.toLowerCase()}.`); sfx('coin'); addSkill('thief', f.xp); if (Math.random() < f.loot[1]) gain(f.loot[0], f.loot[2]); changed(); } else { log(`"Hey! Thief!" The ${f.n.toLowerCase()} hits you.`, '#ffb08f'); hurtHero(f.hit, { name: 'An angry ' + f.n.toLowerCase() }); P.stun = G.time + 2.5; } } };
+  P.job = { act: 'chop', t: 0, dur: 2 * TICK, at: .55, fn: () => { if (Math.random() < clamp(.62 + (l - f.lvl) * .012, .5, .95)) { const c = Math.round(rr(...f.coins)); G.coins += c; log(`You lift ${c} coins from the ${f.n.toLowerCase()}.`); sfx('coin'); addSkill('thief', f.xp); if (Math.random() < f.loot[1]) gain(f.loot[0], f.loot[2]); changed(); } else { log(`"Hey! Thief!" The ${f.n.toLowerCase()} hits you.`, '#ffb08f'); hurtHero(f.hit, { name: 'An angry ' + f.n.toLowerCase() }); P.stun = G.time + 2.5; } } };
 }
-function robStall(e) { const s = STEALS[e.stall], l = L('thief'); if (l < s.lvl) return log(`You need Thieving level ${s.lvl} for that stall.`, '#ffb08f'); if (e.empty > G.time) return log('The owner is watching. Try again soon.'); P.job = { act: 'chop', t: 0, dur: .8, at: .55, fn: () => { e.empty = G.time + s.wait; if (Math.random() < clamp(.7 + (l - s.lvl) * .012, .5, .97)) { gain(pick(s.loot), 1); addSkill('thief', s.xp); } else { log('"Guards!" You get a whack with a broom.', '#ffb08f'); hurtHero(8 + s.lvl * .5, { name: 'A stall owner' }); } } }; }
+function robStall(e) { const s = STEALS[e.stall], l = L('thief'); if (l < s.lvl) return log(`You need Thieving level ${s.lvl} for that stall.`, '#ffb08f'); if (e.empty > G.time) return log('The owner is watching. Try again soon.'); P.job = { act: 'chop', t: 0, dur: 2 * TICK, at: .55, fn: () => { e.empty = G.time + s.wait; if (Math.random() < clamp(.7 + (l - s.lvl) * .012, .5, .97)) { gain(pick(s.loot), 1); addSkill('thief', s.xp); } else { log('"Guards!" You get a whack with a broom.', '#ffb08f'); hurtHero(8 + s.lvl * .5, { name: 'A stall owner' }); } } }; }
 function runObstacle(e) { const c = COURSE[e.step], n = G.lap || 0; P.vault = { a: [P.x, P.z], b: c.a, t: 0, dur: Math.hypot(P.x - c.a[0], P.z - c.a[1]) / 6 + .05, h: 0, fn: () => { P.vault = { a: c.a, b: c.b, t: 0, dur: c.make === 'beam' ? 1.5 : .8, h: { beam: .9, hurdle: 1.3, climb: 2.3 }[c.make], fn: () => { sfx('step'); addSkill('agil', 16 + L('agil') * .5); if (e.step === n) { G.lap = n + 1; if (G.lap === COURSE.length) { G.lap = 0; addSkill('agil', 90 + L('agil') * 3); const c = 8 + L('agil'); G.coins += c; log(`A full lap! You win ${c} coins.`, '#ffe08a'); sfx('quest'); } } else G.lap = e.step === 0 ? 1 : 0; changed(); } }; } }; }
 const fires = [];
 function lightFire(id) { const [l, xp] = ITEMS[id].fire; if (G.area !== over) return log('It is too damp to light a fire here.'); if (L('fire') < l) return log(`You need Firemaking level ${l} to burn that.`, '#ffb08f'); if (P.job || P.vault) return; const [x, z] = over.nearestFree(P.x + Math.sin(P.rot) * 1.4, P.z + Math.cos(P.rot) * 1.4) || []; if (x === undefined || fires.some(f => Math.hypot(f.x - x, f.z - z) < 1)) return log('There is already a fire here. Step away a little.'); P.goal = null; P.path = [];
-  P.job = { act: 'chop', t: 0, dur: 1, at: .6, fn: () => { if (!take(id, 1)) return; sfx('fire'); addSkill('fire', xp); const o = put(over, PROPS.campfire(), x, z, rr(0, 6)), e = addThing('Campfire', 'Cook at', over, x, z, .7, 1, () => openCraft('fire')), lamp = [x, 1.2, z, '#ff9a4a', 16]; over.lamps.push(lamp); fires.push({ o, e, lamp, x, z, t: 50 + l * 2 }); actT = 0; } }; }
+  P.job = { act: 'chop', t: 0, dur: 3 * TICK, loops: 3, at: .95, fn: () => { if (!take(id, 1)) return; sfx('fire'); addSkill('fire', xp); const o = put(over, PROPS.campfire(), x, z, rr(0, 6)), e = addThing('Campfire', 'Cook at', over, x, z, .7, 1, () => openCraft('fire')), lamp = [x, 1.2, z, '#ff9a4a', 16]; over.lamps.push(lamp); fires.push({ o, e, lamp, x, z, t: 50 + l * 2 }); actT = 0; } }; }
 function readMap() { if (G.treasure) return log(`You already have a map open. Dig in ${regionAt(G.treasure.x, G.treasure.z)}.`); let x, z, i = 0; const w = 60 + L('explore') * 4; do { x = rr(-260, 190); z = rr(-260, 260); i++; } while (i < 400 && (!over.free(x, z) || Math.hypot(x, z - 20) > w || Math.hypot(x - P.x, z - P.z) < 30 || over.y(x, z) > 7)); if (!take('map', 1)) return; G.treasure = { x, z, v: L('explore') }; placeTreasure(); log(`The map points to a spot in ${regionAt(x, z)}. It's marked on your map.`, '#ffe08a'); sfx('quest'); changed(); }
 let xMark = null;
-function placeTreasure() { const t = G.treasure; if (!t || xMark) return; const o = put(over, mesh([box(1.6, .06, .3, '#d8473a', 0, .08, 0, 0, .78), box(1.6, .06, .3, '#d8473a', 0, .08, 0, 0, -.78)]), t.x, t.z); xMark = addThing('X on the ground', 'Dig at', over, t.x, t.z, .9, .6, () => { dressHero('spade'); P.job = { act: 'chop', t: 0, dur: 1.2, at: .8, fn: () => { sfx('chest'); const l = L('explore'), d = Math.hypot(t.x, t.z - 20); addSkill('explore', 160 + d * 3 + l * 12); addSkill('dig', 60 + l * 5); dropLoot(t.x + 1, t.z, { coins: Math.round(rr(40, 90) + d * 1.2 + l * 12) }); dropLoot(t.x - 1, t.z, { gear: randomGear(l > 38 ? ['barrow', 'star'] : l > 16 ? ['steel', 'barrow'] : ['iron', 'steel'], .18) }); if (Math.random() < .35) dropLoot(t.x, t.z + 1, { id: 'map', n: 1 }); over.root.remove(o); over.ents.splice(over.ents.indexOf(xMark), 1); xMark = null; G.treasure = null; actT = 0; changed(); save(); } }; }); actT = 0; }
+function placeTreasure() { const t = G.treasure; if (!t || xMark) return; const o = put(over, mesh([box(1.6, .06, .3, '#d8473a', 0, .08, 0, 0, .78), box(1.6, .06, .3, '#d8473a', 0, .08, 0, 0, -.78)]), t.x, t.z); xMark = addThing('X on the ground', 'Dig at', over, t.x, t.z, .9, .6, () => { const sp = toolFor('dig'); if (!sp) return noTool('dig'); dressHero('spade', sp.t); P.job = { act: 'chop', t: 0, dur: 4 * TICK, loops: 2, at: .95, beat: () => { sfx('dig'); burst(t.x, over.y(t.x, t.z) + .2, t.z, '#8a6a4a', 8, 2.6); }, fn: () => { sfx('chest'); const l = L('explore'), d = Math.hypot(t.x, t.z - 20); addSkill('explore', 160 + d * 3 + l * 12); addSkill('dig', 60 + l * 5); dropLoot(t.x + 1, t.z, { coins: Math.round(rr(40, 90) + d * 1.2 + l * 12) }); dropLoot(t.x - 1, t.z, { gear: randomGear(l > 38 ? ['barrow', 'star'] : l > 16 ? ['steel', 'barrow'] : ['iron', 'steel'], .18) }); if (Math.random() < .35) dropLoot(t.x, t.z + 1, { id: 'map', n: 1 }); over.root.remove(o); over.ents.splice(over.ents.indexOf(xMark), 1); xMark = null; G.treasure = null; actT = 0; changed(); save(); } }; }); actT = 0; }
 const ripe = i => { const p = G.plots[i]; return p ? clamp((Date.now() - p.t) / (SEEDS[p.seed].sec * 1000), 0, 1) : 0; };
-function usePlot(e) { const p = G.plots[e.i]; if (!p) return openPlot(e); const s = SEEDS[p.seed]; if (ripe(e.i) < 1) return log(`The ${ITEMS[s.item].name.toLowerCase()} needs ${Math.ceil(s.sec * (1 - ripe(e.i)))} more seconds.`); if (room(s.item) < s.n) return log('Your bag is full.', '#ffb08f'); P.job = { act: 'chop', t: 0, dur: .8, at: .5, fn: () => { if (!G.plots[e.i]) return; delete G.plots[e.i]; gain(s.item, s.n + (Math.random() < L('farm') * .01 ? 2 : 0)); if (Math.random() < .55) gain(p.seed, 1); addSkill('farm', s.xp); save(); } }; }
+function usePlot(e) { const p = G.plots[e.i]; if (!p) return openPlot(e); const s = SEEDS[p.seed]; if (ripe(e.i) < 1) return log(`The ${ITEMS[s.item].name.toLowerCase()} needs ${Math.ceil(s.sec * (1 - ripe(e.i)))} more seconds.`); if (room(s.item) < s.n) return log('Your bag is full.', '#ffb08f'); P.job = { act: 'chop', t: 0, dur: 2 * TICK, at: .5, fn: () => { if (!G.plots[e.i]) return; delete G.plots[e.i]; gain(s.item, s.n + (Math.random() < L('farm') * .01 ? 2 : 0)); if (Math.random() < .55) gain(p.seed, 1); addSkill('farm', s.xp); save(); } }; }
 function plant(e, seed) { if (L('farm') < SEEDS[seed].lvl || !take(seed, 1)) return; G.plots[e.i] = { seed, t: Date.now() }; addSkill('farm', SEEDS[seed].xp * .2); sfx('dig'); save(); }
 function tryBuild() { const h = HOUSE[G.house]; if (!h || L('build') < h.lvl || !Object.entries(h.need).every(([k, n]) => count(k) >= n)) return; Object.entries(h.need).forEach(([k, n]) => take(k, n)); G.house++; addSkill('build', h.xp); sfx('forge'); showHouse(); burst(-24, 2, -14, '#ffe08a', 40, 7); banner(h.n, 'Your house is growing'); save(); }
 function updateWorld(dt) { // slow checks: fires burning out, places discovered, crops growing
@@ -337,28 +388,32 @@ function updateMob(e, dt) {
     if (e.minion && e.dead > 2) { e.m.root.removeFromParent(); mobById.delete(e.mid); const i = e.area.ents.indexOf(e); if (i >= 0) e.area.ents.splice(i, 1); active = active.filter(o => o !== e); return; }
     if (e.dead > (d.boss ? 110 : e.area === barrow ? 75 : 26) && dist > 9) { Object.assign(e, { dead: 0, mine: 0, hp: e.max, x: e.hx, z: e.hz, state: 'idle', path: [], act: -1, half: false }); e.m.root.visible = true; e.m.root.rotation.z = 0; } return; }
   if (dist > 48) { e.m.root.visible = false; return; } e.m.root.visible = true;
-  if (NET.puppet(e, dt)) return; let speed = 0; const slow = e.slow > 0 ? (e.slow -= dt, .5) : 1; const reach = (d.range || 1.5 + d.r) + .2;
+  if (NET.puppet(e, dt)) { e.steps = null; return; } if (e.slow > 0) e.slow -= dt; const reach = (d.range || 1.5 + d.r) + .2;
   if (e.state === 'idle' && e.hp < e.max && G.time - (e.seen || 0) > 8) e.hp = Math.min(e.max, e.hp + e.max * dt * .25);
-  if (e.state === 'idle') { e.wait -= dt; if (e.wait <= 0) { e.wait = rr(3, 9); const a = rr(0, 6.3), r = rr(1, 4); if (e.area.free(e.hx + Math.sin(a) * r, e.hz + Math.cos(a) * r)) e.path = e.area.path(e.x, e.z, e.hx + Math.sin(a) * r, e.hz + Math.cos(a) * r); } speed = d.speed * .35;
-    if (!d.passive && !P.dead && dist < (d.boss ? 10 : 6.8) && (d.boss || d.lvl * 2 + 6 > combatLvl()) && e.area.clear(e.x, e.z, P.x, P.z)) { e.state = 'fight'; if (d.boss) sfx('roar'); } }
-  if (e.state === 'back') { speed = d.speed * 1.3; e.hp = Math.min(e.max, e.hp + e.max * dt * .5); if (!e.path.length) { if (Math.hypot(e.x - e.hx, e.z - e.hz) < 1.2) e.state = 'idle'; else { e.path = e.area.path(e.x, e.z, e.hx, e.hz); if (!e.path.length) { e.x = e.hx; e.z = e.hz; } } } }
-  if (e.state === 'fight') {
-    if (P.dead || Math.hypot(e.x - e.hx, e.z - e.hz) > 22 || dist > 20) { e.state = 'back'; e.path = []; e.act = -1; }
-    else { nearFight = e; e.atk -= dt; e.slamT -= dt;
-      if (e.act < 0 && d.slam && e.slamT <= 0 && dist < 9) { const k = e.half ? .75 : 1; e.slamT = d.slam[0] * k; slam(P.x, P.z, d.slam[1], 1.25, d.slam[2], e); NET.slam(e, P.x, P.z, d.slam[1], 1.25, d.slam[2]); if (e.half) for (let i = 0; i < 2; i++) slam(P.x + rr(-5, 5), P.z + rr(-5, 5), d.slam[1] * .8, 1.6, d.slam[2], e); e.act = 0; e.big = true; sfx('roar'); }
-      else if (e.act < 0 && dist <= reach && (d.style === 'melee' || dist < 2.5 || e.area.clear(e.x, e.z, P.x, P.z))) { e.path = []; face(e, P.x, P.z, dt); if (e.atk <= 0) { e.act = 0; e.big = false; e.hitDone = false; e.atk = rr(1.4, 1.9); } }
-      else if (e.act < 0) { e.rep = (e.rep || 0) - dt; if (e.rep <= 0) { e.rep = .4; e.path = e.area.clear(e.x, e.z, P.x, P.z) ? [[P.x, P.z]] : e.area.path(e.x, e.z, P.x, P.z, 2500); } speed = d.speed * slow; }
-      if (e.kind === 'king' && !e.half && e.hp < e.max / 2) { e.half = true; banner('The torches gutter', 'Dowse calls his guards'); sfx('roar'); for (const s of [-1, 1]) { const m = addMob('skeleton', e.area, e.hx + s * 7, e.hz + 3, { minion: true, state: 'fight' }); burst(m.x, 1, m.z, '#7fdcff', 20, 4); } } }
-  }
-  if (e.act >= 0) { e.act += dt / (e.big ? 1.3 : .7); face(e, P.x, P.z, dt, 5); if (!e.big && !e.hitDone && e.act > .5) { e.hitDone = true; if (d.style !== 'melee') { sfx(d.style === 'magic' ? 'zap' : 'bow'); shoot(e, P, d.style === 'magic' ? d.bolt : null, d.boss, () => hurtHero(d.dmg, e, d.style), e.rot); } else if (dist < reach + .7) hurtHero(d.dmg, e, 'melee'); } if (e.act >= 1) e.act = -1; }
-  else if (speed && walk(e, speed, dt)) e.moving = 1; else e.moving = 0;
-  for (const o of ents.here) if (o !== e && o.type === 'mob' && !o.dead) { const dx = e.x - o.x, dz = e.z - o.z, q = dx * dx + dz * dz, m = e.r + o.r + .1; if (q < m * m && q > .0001) { const l = Math.sqrt(q), nx = e.x + dx / l * dt * 2.5, nz = e.z + dz / l * dt * 2.5; if (e.area.free(nx, nz)) { e.x = nx; e.z = nz; } } }
-  e.y = e.area.y(e.x, e.z); e.move = lerp(e.move, e.act < 0 && e.moving ? clamp(speed / 3.2, .35, 1) : 0, Math.min(1, dt * 10)); place3(e);
+  if (e.state === 'fight') { nearFight = e; e.slamT -= dt; if (e.kind === 'king' && !e.half && e.hp < e.max / 2) { e.half = true; banner('The torches gutter', 'Dowse calls his guards'); sfx('roar'); for (const s of [-1, 1]) { const m = addMob('skeleton', e.area, e.hx + s * 7, e.hz + 3, { minion: true, state: 'fight' }); burst(m.x, 1, m.z, '#7fdcff', 20, 4); } } }
+  const mv = glide(e, dt, 10), n = e.steps ? e.steps.length - 1 : 0;
+  if (e.act >= 0) { e.act += dt / (e.big ? 1.3 : .7); face(e, P.x, P.z, dt, 5); if (!e.big && !e.hitDone && e.act > .5) { e.hitDone = true; if (d.style !== 'melee') { sfx(d.style === 'magic' ? 'zap' : 'bow'); shoot(e, P, d.style === 'magic' ? d.bolt : null, d.boss, () => hurtHero(d.dmg, e, d.style), e.rot); } else if (dist < reach + 1.5) hurtHero(d.dmg, e, 'melee'); } if (e.act >= 1) e.act = -1; }
+  else if (e.state === 'fight' && !mv) face(e, P.x, P.z, dt, 8);
+  e.y = e.area.y(e.x, e.z); e.move = lerp(e.move, mv ? n > 1 ? .95 : .6 : 0, Math.min(1, dt * 10)); place3(e);
   if (e.flash > 0) { e.flash -= dt; e.m.root.position.x += Math.sin(G.time * 90) * .06; }
-  animate(e.m, { move: e.move, act: e.act, verb: 'attack', dead: 0, rate: speed / 3.6 || 1 }, G.time, dt);
+  animate(e.m, { move: e.move, act: e.act, verb: 'attack', dead: 0, rate: n > 1 ? 1 : .62 }, G.time, dt);
+}
+function mobTick(e, mobs) { // what a monster decides, once every tick
+  const d = e.d, A = e.area, [hx, hz] = endOf(P), dist = Math.hypot(hx - e.x, hz - e.z), reach = (d.range || 1.5 + d.r) + .2; if (dist > 48) return;
+  const same = (a, b) => Math.floor(a[0]) === Math.floor(b[0]) && Math.floor(a[1]) === Math.floor(b[1]), taken = p => same(p, [hx, hz]) || mobs.some(o => o !== e && !o.dead && same(p, endOf(o)));
+  const step = n => { const st = [[e.x, e.z]]; for (let i = 0; i < n; i++) { const p = nextTile(e, ...st[st.length - 1]); if (!p) break; if (taken(p)) { e.path = []; break; } st.push(p); } if (st.length > 1) e.steps = st; };
+  if (e.state === 'idle') { e.wait -= TICK; if (e.wait <= 0 && !e.path.length) { e.wait = rr(3, 9); const a = rr(0, 6.3), r = rr(1, 4), x = e.hx + Math.sin(a) * r, z = e.hz + Math.cos(a) * r; if (A.free(x, z)) e.path = A.path(e.x, e.z, x, z, 1500, true); } step(1);
+    if (!d.passive && !P.dead && dist < (d.boss ? 10 : 6.8) && (d.boss || d.lvl * 2 + 6 > combatLvl()) && A.clear(e.x, e.z, hx, hz)) { e.state = 'fight'; e.path = []; if (d.boss) sfx('roar'); } return; }
+  if (e.state === 'back') { e.hp = Math.min(e.max, e.hp + e.max * TICK * .5); if (!e.path.length) { if (Math.hypot(e.x - e.hx, e.z - e.hz) < 1.5) { e.state = 'idle'; return; } e.path = A.path(e.x, e.z, e.hx, e.hz, 60000, true); if (!e.path.length) { e.x = e.hx; e.z = e.hz; } } step(2); return; }
+  if (P.dead || Math.hypot(e.x - e.hx, e.z - e.hz) > 22 || dist > 20) { e.state = 'back'; e.path = []; e.act = -1; return; }
+  e.cool = Math.max(0, (e.cool || 0) - 1); if (e.act >= 0) return;
+  if (d.slam && e.slamT <= 0 && dist < 9) { const k = e.half ? .75 : 1; e.slamT = d.slam[0] * k + 1.2; slam(hx, hz, d.slam[1], 2.4, d.slam[2], e); NET.slam(e, hx, hz, d.slam[1], 2.4, d.slam[2]); if (e.half) for (let i = 0; i < 2; i++) slam(hx + rr(-5, 5), hz + rr(-5, 5), d.slam[1] * .8, 3, d.slam[2], e); e.act = 0; e.big = true; e.cool = Math.max(e.cool, 3); sfx('roar'); return; }
+  const over1 = dist < .8 || mobs.some(o => o !== e && !o.dead && same([e.x, e.z], endOf(o))); if (over1) { const o = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [Math.floor(e.x) + .5 + a, Math.floor(e.z) + .5 + b]).filter(p => A.free(...p) && !taken(p)); if (o.length) { e.steps = [[e.x, e.z], pick(o)]; return; } }
+  if (dist <= reach && (d.style === 'melee' || dist < 2.5 || A.clear(e.x, e.z, hx, hz))) { e.path = []; if (e.cool <= 0) { e.act = 0; e.big = false; e.hitDone = false; e.cool = d.ticks; } return; }
+  if (e.slow > 0 && G.tickN % 2) return; e.path = A.path(e.x, e.z, hx, hz, 2500, true); const st = [[e.x, e.z]]; for (let i = 0; i < d.tiles; i++) { const p = nextTile(e, ...st[st.length - 1]); if (!p || taken(p)) break; st.push(p); if (Math.hypot(p[0] - hx, p[1] - hz) <= reach - .3) break; } if (st.length > 1) e.steps = st;
 }
 function updateNpc(e, dt) { const d = Math.hypot(P.x - e.x, P.z - e.z); if (e.rot0 === undefined) e.rot0 = e.rot; if (d < 5) face(e, P.x, P.z, dt, 4); else e.rot += Math.atan2(Math.sin(e.rot0 - e.rot), Math.cos(e.rot0 - e.rot)) * dt * 2; place3(e); const work = e.id === 'bram' && d > 5; animate(e.m, { move: 0, act: work ? (G.time * .9) % 1.6 < 1 ? (G.time * .9) % 1.6 : -1 : -1, verb: 'chop' }, G.time + e.x, dt); }
-function travel(area, x, z) { G.area = area; over.root.visible = area === over; barrow.root.visible = area === barrow; Object.assign(P, { x, z, y: area.y(x, z), path: [], goal: null, job: null }); cam.x = x; cam.z = z; cam.y = P.y; lampPool.forEach(l => { l.src = null; l.intensity = 0; }); slams.splice(0).forEach(s => scene.remove(s.a, s.b)); blendMood(1); actT = 0; drawMap(); changed(); }
+function travel(area, x, z) { G.area = area; over.root.visible = area === over; barrow.root.visible = area === barrow; Object.assign(P, { x, z, y: area.y(x, z), path: [], goal: null, job: null, steps: null, make: null }); cam.x = x; cam.z = z; cam.y = P.y; lampPool.forEach(l => { l.src = null; l.intensity = 0; }); slams.splice(0).forEach(s => scene.remove(s.a, s.b)); blendMood(1); actT = 0; drawMap(); changed(); }
 function lightLamp() {
   take('ember', 1); G.stage = 10; addSkill('fire', 1500); cam.cine = 6; lampTower.flame.visible = true; sfx('lamp'); banner('The Lamp of Wickmere is lit', 'Morning comes back to the hills');
   for (let i = 0; i < 6; i++) setTimeout(() => burst(0, groundY(0, 18) + 7, 18, pick(['#ffd45a', '#ff9a2e', '#fff3c4']), 40, 8), i * 450); changed(); save();
@@ -378,14 +433,14 @@ function clickWorld() {
   if (G.paused || P.dead || P.vault) return; aim(); const e = pickEntity(); if (e) return aimAt(e); walkTo();
 }
 function aimAt(e, verb) {
-  { if (P.goal?.e !== e || verb) { P.goal = { e, verb }; P.repath = 0; P.path = []; if (P.job?.act !== 'attack' && P.job?.act !== 'spin') P.job = null; } moveRing.visible = false; }
+  { if (P.goal?.e !== e || verb) { P.goal = { e, verb }; P.make = null; P.path = []; if (P.job?.act !== 'attack' && P.job?.act !== 'spin') P.job = null; } moveRing.visible = false; }
 }
 function walkTo() {
-  const g = pickGround(); if (!g) return; if (P.job?.act !== 'spin') P.job = null; P.goal = null; P.path = G.area.path(P.x, P.z, g[0], g[1]);
+  const g = pickGround(); if (!g) return; if (P.job?.act !== 'spin') P.job = null; P.goal = P.make = null; P.path = G.area.path(...endOf(P), g[0], g[1]);
   const end = P.path[P.path.length - 1]; if (end) { moveRing.position.set(end[0], G.area.y(...end) + .1, end[1]); moveRing.visible = true; moveRing.t = 0; }
 }
 function updateCamera(dt) {
-  if (keys.ArrowLeft || keys.KeyQ) cam.yaw -= dt * 1.9; if (keys.ArrowRight || keys.KeyE) cam.yaw += dt * 1.9; if (keys.ArrowUp) cam.pitch += dt; if (keys.ArrowDown) cam.pitch -= dt;
+  if (keys.ArrowLeft || keys.KeyQ) { cam.yaw -= dt * 1.9; cam.north = false; } if (keys.ArrowRight || keys.KeyE) { cam.yaw += dt * 1.9; cam.north = false; } if (cam.north) { const a = Math.atan2(Math.sin(-cam.yaw), Math.cos(-cam.yaw)); cam.yaw += a * Math.min(1, dt * 9); if (Math.abs(a) < .004) { cam.yaw = 0; cam.north = false; } } if (keys.ArrowUp) cam.pitch += dt; if (keys.ArrowDown) cam.pitch -= dt;
   cam.pitch = clamp(cam.pitch, .38, 1.35); cam.dist = clamp(cam.dist, 8, 27); let k = 1 - Math.exp(-dt * 9);
   let tx_ = P.x, tz_ = P.z, ty = P.y + 1.2, dist = cam.dist, pitch = cam.pitch;
   if (!G.started) { cam.yaw += calm ? 0 : dt * .05; tx_ = 1; tz_ = 20; ty = 3; dist = 25; pitch = .4; }
@@ -398,7 +453,7 @@ function updateCamera(dt) {
 function tick(dt) {
   if (G.hold && G.started) return;
   G.time += dt; if (G.started && !G.paused) G.playtime += dt; const go = !G.paused || !G.started;
-  if (go) { nearFight = null; refresh(dt); tickMarket(dt); for (const e of [...ents.here]) e.type === 'mob' ? G.started && updateMob(e, dt) : e.type === 'node' ? updateNode(e, dt) : e.type === 'npc' ? updateNpc(e, dt) : e.type === 'folk' ? updateFolk(e, dt) : e.type === 'peer' ? NET.move(e, dt) : e.chest && (e.obj.lid.rotation.x = lerp(e.obj.lid.rotation.x, G.flags[e.id] ? -1.9 : 0, dt * 6)); updateHero(dt); updateSlams(dt); updateLoot(dt); updateShots(dt); updateWorld(dt);
+  if (go) { nearFight = null; refresh(dt); if (G.started) runTicks(dt); tickMarket(dt); for (const e of [...ents.here]) e.type === 'mob' ? G.started && updateMob(e, dt) : e.type === 'node' ? updateNode(e, dt) : e.type === 'npc' ? updateNpc(e, dt) : e.type === 'folk' ? updateFolk(e, dt) : e.type === 'peer' ? NET.move(e, dt) : e.chest && (e.obj.lid.rotation.x = lerp(e.obj.lid.rotation.x, G.flags[e.id] ? -1.9 : 0, dt * 6)); updateHero(dt); updateSlams(dt); updateLoot(dt); updateShots(dt); updateWorld(dt);
     if (G.stage === 6 && count('key')) { advance(7, 60); log('You have the barrow key. The door is far to the north.', '#ffe08a'); }
     if (G.stage === 7 && nearFight?.kind === 'king') { G.stage = 8; changed(); }
     if ((G.stage === 8 || G.stage === 7) && count('ember')) advance(9, 80); }
@@ -415,5 +470,5 @@ function tick(dt) {
   lampTower.flame.scale.set(1 + Math.sin(G.time * 11) * .05, 1 + Math.sin(G.time * 8) * .09, 1);
 }
 let last = 0, stopped = false;
-function frame(now) { if (stopped) return; requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; tick(dt); drawHud(dt); renderer.render(scene, camera); }
+function frame(now) { if (stopped) return; requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (G.tk !== undefined) { let d = (Date.now() % 600) / 1000 - G.tk; if (d > .3) d -= .6; if (d < -.3) d += .6; G.tk = Math.max(0, G.tk + clamp(d * dt, -dt * .15, dt * .15)); } tick(dt); drawHud(dt); renderer.render(scene, camera); }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 54 : 42; camera.updateProjectionMatrix(); }

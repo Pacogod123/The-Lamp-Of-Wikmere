@@ -26,11 +26,11 @@ class Area {
     }
     return best;
   }
-  path(ax, az, bx, bz, cap = 60000) {
+  path(ax, az, bx, bz, cap = 60000, tiles = false) { // tiles: every tile of the way, one step apart
     const goal = this.nearestFree(bx, bz, ax, az); if (!goal) return [];
     if (!this.free(ax, az)) { const s = this.nearestFree(ax, az); if (s) [ax, az] = s; }
-    if (this.clear(ax, az, ...goal)) return [goal];
-    const { w, h, blocked } = this, S = this.cell(ax, az), G = this.cell(...goal); if (S < 0 || G < 0) return [];
+    if (!tiles && this.clear(ax, az, ...goal)) return [goal];
+    const { w, h, blocked } = this, S = this.cell(ax, az), G = this.cell(...goal); if (S < 0 || G < 0 || (tiles && S === G)) return [];
     if (!this.cost) { this.cost = new Float32Array(w * h); this.from = new Int32Array(w * h); this.seen = new Uint32Array(w * h); this.done = new Uint32Array(w * h); this.run = 0; }
     const run = ++this.run, { cost, from, seen, done } = this, gx = G % w, gz = (G / w) | 0, heap = [[0, S]]; let left = cap;
     const est = c => { const a = Math.abs(c % w - gx), b = Math.abs(((c / w) | 0) - gz); return Math.max(a, b) + .414 * Math.min(a, b); };
@@ -48,7 +48,7 @@ class Area {
       }
     }
     const raw = []; for (let c = near; c !== S && c >= 0; c = from[c]) raw.push([this.x0 + c % w + .5, this.z0 + ((c / w) | 0) + .5]);
-    raw.reverse(); if (near === G && raw.length) raw[raw.length - 1] = goal;
+    raw.reverse(); if (tiles) return raw; if (near === G && raw.length) raw[raw.length - 1] = goal;
     const out = []; let cx = ax, cz = az, i = 0;
     while (i < raw.length) { let j = Math.min(raw.length - 1, i + 24); while (j > i && !this.clear(cx, cz, ...raw[j])) j--; out.push(raw[j]); [cx, cz] = raw[j]; i = j + 1; }
     return out;
