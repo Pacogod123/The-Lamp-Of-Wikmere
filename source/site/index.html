@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Lamp of Wickmere</title>
+<meta name="claude:search" content="A 3D fantasy adventure role-playing game played in the browser. Click to walk, fight, talk, chop, mine, fish and forge, level 28 skills, bank your items and trade in a market with moving prices. Play alone or together with invited friends: see each other, chat, trade and fight the same monsters. Open world with eleven towns, islands, a desert, snow, canyon, marsh, volcano, bosses, prayers, a zoomable map with waypoints and a story about a village lamp that went dark. Low-poly storybook look, saved progress. Similar to RuneScape-style click-to-move RPGs.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almendra:wght@700&family=Alegreya+Sans:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Game world"></canvas>
+<div id="hurt"></div>
+<div id="over" aria-hidden="true"></div>
+
+<main id="title">
+  <h1>The Lamp of Wickmere</h1>
+  <p>Three nights ago the village lamp went out, and the sun stopped rising. Something under the hill has the flame. Go and get it back.</p>
+  <label for="who">Your name <input id="who" maxlength="16" autocomplete="off" placeholder="Adventurer"></label>
+  <div><button id="go" class="big" disabled>Building the world</button><button id="fresh" hidden>Start a new game</button></div>
+</main>
+
+<div id="hud" hidden>
+  <section id="me">
+    <span id="faceBox"><img id="face" alt=""><b id="lvl">1</b></span>
+    <div><i class="bar hp"><u id="hp"></u><span id="hpT"></span></i><i class="bar xp"><u id="xp"></u><span id="xpT"></span></i><i class="bar xp fa"><u id="faith"></u><span id="faithT"></span></i><button id="enB" class="bar xp en" aria-label="Run or walk, key R"><u id="en"></u><span id="enT"></span></button><p><img id="coinI" alt="Coins"><span id="coins">0</span><span id="prays"></span></p></div>
+  </section>
+  <aside><div id="minibox"><canvas id="mini" width="320" height="320" aria-label="Mini map. Click to walk there, scroll to zoom."></canvas><button id="miIn" aria-label="Zoom the mini map in">+</button><button id="miOut" aria-label="Zoom the mini map out">-</button></div><div id="quest"></div></aside>
+  <div id="boss" hidden><b></b><i><u></u></i></div>
+  <div id="chatbox"><div id="log" role="log"></div><form id="chatF"><button type="button" id="netB"><span id="netN">Playing alone</span></button><input id="chat" maxlength="120" placeholder="Press Enter to chat" aria-label="Chat" autocomplete="off"></form></div>
+  <q id="mysay" hidden></q>
+  <nav id="bar">
+    <button id="sk1" class="sk" aria-label="Power strike, key 1"><svg viewBox="0 0 40 40"><path d="M30 5 35 10 18 27l-5-5z" fill="#f4ecd8"/><path d="m10 20 10 10-3 3-3-3-6 6-4-4 6-6-3-3z" fill="#ffb347"/></svg><kbd>1</kbd></button>
+    <button id="sk2" class="sk" aria-label="Whirlwind, key 2"><svg viewBox="0 0 40 40" fill="none" stroke-width="4" stroke-linecap="round"><path d="M33 20a13 13 0 1 1-6-11" stroke="#f4ecd8"/><path d="M27 20a7 7 0 1 1-4-6" stroke="#ffb347"/><path d="m24 4 6 5-7 4" fill="#f4ecd8" stroke="#f4ecd8" stroke-width="2"/></svg><kbd>2</kbd></button>
+    <button id="sk3" class="sk" aria-label="Second wind, key 3"><svg viewBox="0 0 40 40"><path d="M20 34C4 23 6 9 14 9c4 0 6 4 6 4s2-4 6-4c8 0 10 14-6 25z" fill="#8fd672"/><path d="M18 15h4v4h4v4h-4v4h-4v-4h-4v-4h4z" fill="#f4ecd8"/></svg><kbd>3</kbd></button>
+    <button id="sk4" class="sk" aria-label="Drink or eat, key 4"><img id="potI" alt=""><em id="potN">0</em><kbd>4</kbd></button>
+    <button id="sk5" class="sk" aria-label="Prayers on or off, key 5"><svg viewBox="0 0 40 40"><path d="M20 5l4 11 11 4-11 4-4 11-4-11-11-4 11-4z" fill="#fff0b0"/><path d="M20 13l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#d9a441"/></svg><kbd>5</kbd></button>
+    <span></span>
+    <button data-open="bag">Bag</button><button data-open="combat">Combat</button><button data-open="prayer">Prayer</button><button data-open="skills">Skills</button><button data-open="journal">Quests</button><button data-open="map">Map</button><button data-open="menu">Menu</button>
+  </nav>
+  <section id="tut" hidden aria-live="polite"><header><b id="tutT"></b><small id="tutN"></small></header><p id="tutD"></p><div class="row"><button id="tutX">Next</button><button id="tutS">Skip tutorial</button></div></section>
+  <div id="tip" hidden></div>
+</div>
+<div id="banner" role="status"><b id="banT"></b><span id="banS"></span></div>
+
+<section id="panel" hidden role="dialog" aria-labelledby="pt"><header><h2 id="pt"></h2><button id="px" aria-label="Close">Close</button></header><div id="pb"></div></section>
+<section id="talk" hidden role="dialog" aria-labelledby="talkName"><img id="talkImg" alt=""><div><h2 id="talkName"></h2><p id="talkText"></p><div id="talkC"></div></div></section>
+<div id="ctx" hidden></div>
+<div id="fade"><p></p></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="js/models.js"></script>
+<script src="js/models2.js"></script>
+<script src="js/world.js"></script>
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+<script src="js/content.js"></script>
+<script src="js/net.js"></script>
+<script src="js/map.js"></script>
+<script src="js/quests.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
