@@ -4,7 +4,7 @@ const num = (v, a, b, d = 0) => typeof v === 'number' && isFinite(v) ? clamp(v, 
 const r1 = v => Math.round(v * 10) / 10;
 const packGear = g => ({ k: g.kind, t: g.tier, r: g.rarity, b: g.bonus, q: g.q });
 function openGear(o) { // rebuild gear from its recipe, so nobody can hand over impossible items
-  if (typeof o?.q === 'string' && Object.hasOwn(UNIQ, o.q)) return makeUnique(o.q); if (!o || !Object.hasOwn(KIND, o.k) || !Object.hasOwn(TIER, o.t)) return null; const r = num(o.r, 0, 3) | 0, g = makeGear(o.k, o.t, 0), lv = TIER[o.t].lv; g.rarity = r; const t = TIER[o.t], k = KIND[o.k], m = RARITY[r].m; if (k.dmg) g.dmg = Math.round(t.dmg * k.dmg * m); if (k.def) g.def = Math.max(1, Math.round(t.def * k.def * m)); g.price = gearValue(g); g.bonus = {};
+  if (typeof o?.q === 'string' && Object.hasOwn(UNIQ, o.q)) return UNIQ[o.q].bind ? null : makeUnique(o.q); if (!o || !Object.hasOwn(KIND, o.k) || !Object.hasOwn(TIER, o.t)) return null; const r = num(o.r, 0, 3) | 0, g = makeGear(o.k, o.t, 0), lv = TIER[o.t].lv; g.rarity = r; const t = TIER[o.t], k = KIND[o.k], m = RARITY[r].m; if (k.dmg) g.dmg = Math.round(t.dmg * k.dmg * m); if (k.def) g.def = Math.max(1, Math.round(t.def * k.def * m)); g.price = gearValue(g); g.bonus = {};
   const keys = Object.keys(o.b && typeof o.b === 'object' ? o.b : {}).filter(b => Object.hasOwn(BONUS, b)).slice(0, r + (k.dmg || k.def ? 0 : 1)); for (const b of keys) g.bonus[b] = Math.round(num(o.b[b], 1, Math.ceil(BONUS[b].v * (.55 + lv * .45) * 1.3) + 1, 1)); g.name = gearName(o.k, o.t) + (keys.length ? ' of ' + BONUS[keys[0]].of : ''); return g;
 }
 const NET = {
@@ -65,7 +65,7 @@ const NET = {
   readTrade(p, t) {
     if (!t || typeof t !== 'object' || t.to !== this.me) { if (this.tr?.to === p.id && this.tr.theirs) { if (this.tr.done) return; this.endTrade(`${p.name} closed the trade.`); } this.asked[p.id] = 0; return; }
     if (!this.tr || this.tr.to !== p.id) { if (!this.asked[p.id] && G.started && !t.x) { this.asked[p.id] = 1; log(`${p.name} wants to trade. Click them to open it.`, '#ffe08a'); sfx('coin'); } return; }
-    const v = num(t.v, 0, 1e9), T = this.tr; if (!T.theirs || T.theirs.v !== v) { const items = []; for (const i of (Array.isArray(t.i) ? t.i : []).slice(0, 8)) { if (Array.isArray(i) && Object.hasOwn(ITEMS, i[0]) && !ITEMS[i[0]].quest) items.push({ id: i[0], n: Math.floor(num(i[1], 1, 99999, 1)) }); else if (i?.g) { const g = openGear(i.g); if (g) items.push({ gear: g }); } } T.theirs = { v, items, coins: Math.floor(num(t.c, 0, 1e8)) }; T.ok = null; tradeSig = ''; }
+    const v = num(t.v, 0, 1e9), T = this.tr; if (!T.theirs || T.theirs.v !== v) { const items = []; for (const i of (Array.isArray(t.i) ? t.i : []).slice(0, 8)) { if (Array.isArray(i) && Object.hasOwn(ITEMS, i[0]) && !ITEMS[i[0]].quest && !ITEMS[i[0]].bind) items.push({ id: i[0], n: Math.floor(num(i[1], 1, 99999, 1)) }); else if (i?.g) { const g = openGear(i.g); if (g) items.push({ gear: g }); } } T.theirs = { v, items, coins: Math.floor(num(t.c, 0, 1e8)) }; T.ok = null; tradeSig = ''; }
     T.theirs.ok = typeof t.ok === 'string' ? t.ok : null; if (!T.done && T.ok && T.theirs.ok === this.key(T.theirs.v, T.v) && T.ok === this.key(T.v, T.theirs.v)) this.finish(p); else if (openPanel === 'trade') tradeNow();
   },
   change(f) { const T = this.tr; if (!T || T.ok || T.done || T.cool > G.time) return; f(T); T.v++; T.ok = null; this.t = 0; changed(); PANELS.trade.draw(); },

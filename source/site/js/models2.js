@@ -103,8 +103,8 @@ const SHAPE = {
   stone: c => [rock(.4, '#8a92a5', 0, 0, 0, .3, .4, 0, 1, 1.1, .6), ring(.16, .035, c, .02, .04, .24), box(.05, .3, .05, c, .02, .04, .25)],
   key: () => [ring(.2, .06, '#7fd0c4', 0, .35), box(.09, .75, .08, '#7fd0c4', 0, -.18), box(.22, .09, .08, '#7fd0c4', .12, -.5), box(.16, .09, .08, '#7fd0c4', .1, -.32)],
   gem: c => [gem(.36, c, 0, 0, 0, 0, .4)],
-  ring: () => [ring(.3, .07, '#e0bb55'), gem(.16, '#6fd3e8', 0, .4)],
-  amulet: () => [ring(.34, .03, '#e0bb55', 0, .2), gem(.18, '#e8607a', 0, -.26), ring(.2, .04, '#e0bb55', 0, -.26)],
+  ring: (c = '#6fd3e8') => [ring(.3, .07, '#e0bb55'), gem(.16, c, 0, .4)],
+  amulet: (c = '#e8607a') => [ring(.34, .03, '#e0bb55', 0, .2), gem(.18, c, 0, -.26), ring(.2, .04, '#e0bb55', 0, -.26)],
   bones: c => [cyl(.06, .06, .9, 5, c, 0, 0, 0, 0, 0, .8), ball(.1, c, .34, .36), ball(.1, c, .4, .26), ball(.1, c, -.34, -.36), ball(.1, c, -.4, -.26), cyl(.05, .05, .7, 5, c, 0, 0, .1, 0, 0, -.7)],
   feather: () => [box(.16, .8, .02, '#f6f2ea', 0, .1, 0, 0, 0, -.4), box(.02, 1.1, .03, '#c9c0b0', 0, 0, .01, 0, 0, -.4)],
   arrow: c => [0, 1, 2].flatMap(i => [cyl(.018, .018, 1, 4, '#a8763f', -.14 + i * .14, 0, 0, 0, 0, .1 * (i - 1)), cone(.06, .18, 4, c, -.14 + i * .14 - .05 * (i - 1), .56), box(.09, .16, .02, '#f1e6cd', -.14 + i * .14 + .04 * (i - 1), -.42)]),
@@ -122,4 +122,4 @@ const SHAPE = {
   table: () => [box(1, .09, .6, '#a8763f', 0, .1), ...[-.4, .4].flatMap(x => [-.22, .22].map(z => box(.08, .5, .08, '#7a5230', x, -.18, z)))],
   cabinet: () => [box(.7, .95, .4, '#8a5a36', 0, 0), box(.3, .8, .04, '#a8763f', -.16, 0, .21), box(.3, .8, .04, '#a8763f', .16, 0, .21), ball(.04, '#d9b45a', -.05, 0, .25), ball(.04, '#d9b45a', .05, 0, .25)]
 };
-function gearModel(g) { const k = g.kind; if (g.q) g = { kind: k, tier: lookOf(g) }; if (KIND[k].slot === 'legs') return legsModel(g); if (KIND[k].slot === 'boots') return group(...[.13, -.13].map(x => { const b = mesh(bootParts(g)); b.position.x = x; return b; })); if (k === 'ring') return mesh(SHAPE.ring()); if (k === 'amulet') return mesh(SHAPE.amulet()); if (k === 'armour' || k === 'robe' || k === 'leather') { const m = { armour: new THREE.Group() }; wearBody(m, g); return m.armour; } return GEAR[k](g.tier); }
+function gearModel(g) { const k = g.kind, jc = g.q ? METAL['q_' + g.q] : undefined; if (g.q) g = { kind: k, tier: lookOf(g) }; if (KIND[k].slot === 'legs') return legsModel(g); if (KIND[k].slot === 'boots') return group(...[.13, -.13].map(x => { const b = mesh(bootParts(g)); b.position.x = x; return b; })); if (k === 'ring') return mesh(SHAPE.ring(jc)); if (k === 'amulet') return mesh(SHAPE.amulet(jc)); if (k === 'armour' || k === 'robe' || k === 'leather') { const m = { armour: new THREE.Group() }; wearBody(m, g); return m.armour; } return GEAR[k](g.tier); }
