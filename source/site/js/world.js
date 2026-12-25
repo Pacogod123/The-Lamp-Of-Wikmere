@@ -6,54 +6,101 @@ const fbm = (x, y) => vnoise(x, y) * .55 + vnoise(x * 2.1, y * 2.1) * .3 + vnois
 // An area is a walkable map with its own scene group, creatures and light sources.
 class Area {
   constructor(id, x0, z0, w, h) {
-    Object.assign(this, { id, x0, z0, w, h, root: new THREE.Group(), blocked: new Uint8Array(w * h), ents: [], lamps: [] });
+    Object.assign(this, { id, x0, z0, w, h, root: new THREE.Group(), blocked: new Uint8Array(w * h), solid: new Uint8Array(w * h), base: null, label: null, dirty: true, ents: [], lamps: [] });
   }
   cell(x, z) { const i = Math.floor(x - this.x0), j = Math.floor(z - this.z0); return i < 0 || j < 0 || i >= this.w || j >= this.h ? -1 : j * this.w + i; }
+  mid(c) { return [this.x0 + c % this.w + .5, this.z0 + ((c / this.w) | 0) + .5]; }
   free(x, z) { const c = this.cell(x, z); return c >= 0 && !this.blocked[c]; }
-  block(x, z, r) { for (let i = Math.floor(x - r); i <= x + r; i++) for (let j = Math.floor(z - r); j <= z + r; j++) if (Math.hypot(i + .5 - x, j + .5 - z) <= r + .2) { const c = this.cell(i + .5, j + .5); if (c >= 0) this.blocked[c] = 1; } }
-  blockBox(x, z, w, d) { for (let i = x - w / 2 + .01; i <= x + w / 2; i += .5) for (let j = z - d / 2 + .01; j <= z + d / 2; j += .5) { const c = this.cell(i, j); if (c >= 0) this.blocked[c] = 1; } }
-  clear(ax, az, bx, bz) { // can you walk straight from a to b?
+  // While the world is being built, "blocked" holds roomy circles that keep scenery apart, and "solid" the real shapes. settle() then switches to the real shapes.
+  mark(c) { if (c < 0) return; this.solid[c] = 1; if (this.settled) { this.blocked[c] = 1; this.dirty = true; } }
+  open(x, z) { const c = this.cell(x, z); if (c < 0) return; this.blocked[c] = this.solid[c] = 0; if (this.base) this.base[c] = 0; this.dirty = true; }
+  settle() { const { blocked, base, solid } = this; for (let i = 0; i < blocked.length; i++) blocked[i] = (base && base[i]) || solid[i] ? 1 : 0; this.settled = this.dirty = true; }
+  room(x, z, r) { for (let i = Math.floor(x - r); i <= x + r; i++) for (let j = Math.floor(z - r); j <= z + r; j++) if (Math.hypot(i + .5 - x, j + .5 - z) <= r + .2) { const c = this.cell(i + .5, j + .5); if (c >= 0) this.blocked[c] = 1; } }
+  block(x, z, r) { if (!this.settled) this.room(x, z, r); this.mark(this.cell(x, z)); for (let i = Math.floor(x - r - 1); i <= x + r + 1; i++) for (let j = Math.floor(z - r - 1); j <= z + r + 1; j++) if (Math.hypot(i + .5 - x, j + .5 - z) <= r + .2) this.mark(this.cell(i + .5, j + .5)); }
+  blockBox(x, z, w, d) {
+    if (!this.settled) for (let i = x - w / 2 + .01; i <= x + w / 2; i += .5) for (let j = z - d / 2 + .01; j <= z + d / 2; j += .5) { const c = this.cell(i, j); if (c >= 0) this.blocked[c] = 1; }
+    for (let i = Math.floor(x - w / 2 - 1); i <= x + w / 2 + 1; i++) for (let j = Math.floor(z - d / 2 - 1); j <= z + d / 2 + 1; j++) if (Math.abs(i + .5 - x) <= w / 2 + .36 && Math.abs(j + .5 - z) <= d / 2 + .36) this.mark(this.cell(i + .5, j + .5));
+  }
+  shape(obj, x, z) { // block exactly the tiles this model stands on, from its real triangles between ankle and head height
+    obj.updateMatrixWorld(true); const v = new THREE.Vector3(), y0 = obj.position.y, hit = new Set(); let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+    obj.traverse(m => { const p = m.geometry?.attributes.position; if (!p) return; const ix = m.geometry.index, n = ix ? ix.count : p.count, T = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+      for (let t = 0; t < n; t += 3) {
+        for (let k = 0; k < 3; k++) { v.fromBufferAttribute(p, ix ? ix.getX(t + k) : t + k).applyMatrix4(m.matrixWorld); T[k][0] = v.x; T[k][1] = v.y - y0; T[k][2] = v.z; }
+        let q = clipY(clipY(T, .28, 1), 1.9, -1); if (!q.length) continue; let i0 = 1e9, i1 = -1e9, j0 = 1e9, j1 = -1e9; for (const [px, , pz] of q) { i0 = Math.min(i0, px); i1 = Math.max(i1, px); j0 = Math.min(j0, pz); j1 = Math.max(j1, pz); }
+        for (let i = Math.floor(i0 - .5); i <= i1 + .5; i++) for (let j = Math.floor(j0 - .5); j <= j1 + .5; j++) { const e = i + ',' + j; if (!hit.has(e) && polyDist(q, i + .5, j + .5) <= .4) { hit.add(e); a = Math.min(a, i); b = Math.min(b, j); c = Math.max(c, i); d = Math.max(d, j); } }
+      } });
+    if (!hit.size) return this.mark(this.cell(x, z));
+    const out = new Set(), go = [[a - 1, b - 1]]; out.add(go[0] + ''); // anything walled in all round is solid too
+    while (go.length) { const [i, j] = go.pop(); for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const e = [i + p, j + q], k = e + ''; if (e[0] < a - 1 || e[1] < b - 1 || e[0] > c + 1 || e[1] > d + 1 || out.has(k) || hit.has(k)) continue; out.add(k); go.push(e); } }
+    for (let i = a; i <= c; i++) for (let j = b; j <= d; j++) if (!out.has(i + ',' + j)) this.mark(this.cell(i + .5, j + .5));
+  }
+  clear(ax, az, bx, bz) { // is there a straight open line from a to b?
     const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / .3), px = -(bz - az) / (d || 1) * .28, pz = (bx - ax) / (d || 1) * .28;
     for (let i = 1; i <= n; i++) { const x = lerp(ax, bx, i / n), z = lerp(az, bz, i / n); if (!this.free(x + px, z + pz) || !this.free(x - px, z - pz)) return false; }
     return true;
   }
-  nearestFree(x, z, fx = x, fz = z) {
-    if (this.free(x, z)) return [x, z];
+  sees(x, z, tx, tz, r) { // nothing solid between you and the thing itself (which may be solid)
+    const d = Math.hypot(tx - x, tz - z), far = d - r - .75; for (let s = .25; s < far; s += .25) if (!this.free(x + (tx - x) * s / d, z + (tz - z) * s / d)) return false; return true;
+  }
+  nearestFree(x, z, fx = x, fz = z, lab = 0) {
+    const ok = (a, b) => { const c = this.cell(a, b); return c >= 0 && !this.blocked[c] && (!lab || this.label[c] === lab); };
+    if (ok(x, z)) return [x, z];
     let best = null, bd = 1e9;
-    for (let r = 1; r < 9 && !best; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) if (Math.max(Math.abs(i), Math.abs(j)) === r) {
+    for (let r = 1; r < 9 && (!best || r < bd + 1); r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) if (Math.max(Math.abs(i), Math.abs(j)) === r) {
       const a = Math.floor(x) + i + .5, b = Math.floor(z) + j + .5;
-      if (this.free(a, b)) { const d = Math.hypot(a - x, b - z) + Math.hypot(a - fx, b - fz) * .15; if (d < bd) { bd = d; best = [a, b]; } }
+      if (ok(a, b)) { const d = Math.hypot(a - x, b - z) + Math.hypot(a - fx, b - fz) * .15; if (d < bd) { bd = d; best = [a, b]; } }
     }
     return best;
   }
-  path(ax, az, bx, bz, cap = 60000, tiles = false) { // tiles: every tile of the way, one step apart
-    const goal = this.nearestFree(bx, bz, ax, az); if (!goal) return [];
-    if (!this.free(ax, az)) { const s = this.nearestFree(ax, az); if (s) [ax, az] = s; }
-    if (!tiles && this.clear(ax, az, ...goal)) return [goal];
-    const { w, h, blocked } = this, S = this.cell(ax, az), G = this.cell(...goal); if (S < 0 || G < 0 || (tiles && S === G)) return [];
-    if (!this.cost) { this.cost = new Float32Array(w * h); this.from = new Int32Array(w * h); this.seen = new Uint32Array(w * h); this.done = new Uint32Array(w * h); this.run = 0; }
-    const run = ++this.run, { cost, from, seen, done } = this, gx = G % w, gz = (G / w) | 0, heap = [[0, S]]; let left = cap;
-    const est = c => { const a = Math.abs(c % w - gx), b = Math.abs(((c / w) | 0) - gz); return Math.max(a, b) + .414 * Math.min(a, b); };
-    const push = n => { let i = heap.push(n) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= n[0]) break; heap[i] = heap[p]; i = p; } heap[i] = n; };
-    const pop = () => { const t = heap[0], n = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= n[0]) break; heap[i] = heap[c]; i = c; } heap[i] = n; } return t; };
-    cost[S] = 0; seen[S] = run; from[S] = -1; let near = S, nd = est(S);
-    while (heap.length && left-- > 0) {
-      const c = pop()[1]; if (done[c] === run) continue; done[c] = run; if (c === G) { near = G; break; }
-      const e = est(c); if (e < nd) { nd = e; near = c; }
-      const x = c % w, z = (c / w) | 0;
-      for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) {
-        if (!i && !j) continue; const a = x + i, b = z + j; if (a < 0 || b < 0 || a >= w || b >= h) continue;
-        const n = b * w + a; if (blocked[n] || done[n] === run || (i && j && (blocked[z * w + a] || blocked[b * w + x]))) continue;
-        const v = cost[c] + (i && j ? 1.414 : 1); if (seen[n] !== run || v < cost[n]) { cost[n] = v; seen[n] = run; from[n] = c; push([v + est(n) * 1.05, n]); }
-      }
+  regions() { // number every connected piece of ground, so we know at once whether a place can be reached
+    const { w, h, blocked } = this, lab = this.label ||= new Int32Array(w * h), st = new Int32Array(w * h); lab.fill(0); let n = 0;
+    for (let s = 0; s < blocked.length; s++) { if (blocked[s] || lab[s]) continue; let k = 0; st[k++] = s; lab[s] = ++n; while (k) { const c = st[--k], x = c % w; if (x && !blocked[c - 1] && !lab[c - 1]) { lab[c - 1] = n; st[k++] = c - 1; } if (x < w - 1 && !blocked[c + 1] && !lab[c + 1]) { lab[c + 1] = n; st[k++] = c + 1; } if (c >= w && !blocked[c - w] && !lab[c - w]) { lab[c - w] = n; st[k++] = c - w; } if (c + w < blocked.length && !blocked[c + w] && !lab[c + w]) { lab[c + w] = n; st[k++] = c + w; } } }
+    this.dirty = false;
+  }
+  line(a, b) { // the straightest row of tiles from a to b, or null if something is in the way
+    const { w, blocked } = this; let x = a % w, z = (a / w) | 0; const tx = b % w, tz = (b / w) | 0, dx = Math.abs(tx - x), dz = Math.abs(tz - z), sx = Math.sign(tx - x), sz = Math.sign(tz - z), n = Math.max(dx, dz), m = Math.min(dx, dz), out = []; let e = n >> 1;
+    for (let i = 0; i < n; i++) { e += m; const both = e >= n; if (both) e -= n; const p = both || dx >= dz ? sx : 0, q = both || dx < dz ? sz : 0, c = (z + q) * w + x + p; if (blocked[c] || (p && q && (blocked[z * w + x + p] || blocked[(z + q) * w + x]))) return null; x += p; z += q; out.push(c); }
+    return out;
+  }
+  // The shortest way from a to b. tiles: every tile, one step apart. want {r, ok}: stop at the first tile within r of b where ok(x, z) holds.
+  path(ax, az, bx, bz, cap = 60000, tiles = false, want = null) {
+    if (this.dirty) this.regions(); this.hit = false; const { w, h, blocked, label } = this;
+    if (!this.free(ax, az)) { const s = this.nearestFree(ax, az); if (!s) return []; [ax, az] = s; }
+    const S = this.cell(ax, az), lab = label[S], goals = new Set(); let g0 = 1e9, g1 = -1e9, h0 = 1e9, h1 = -1e9, end = null;
+    const aim = c => { goals.add(c); const x = c % w, z = (c / w) | 0; g0 = Math.min(g0, x); g1 = Math.max(g1, x); h0 = Math.min(h0, z); h1 = Math.max(h1, z); };
+    if (want) { const r = want.r; for (let i = Math.floor(bx - r); i <= bx + r; i++) for (let j = Math.floor(bz - r); j <= bz + r; j++) { const c = this.cell(i + .5, j + .5); if (c >= 0 && !blocked[c] && label[c] === lab && want.ok(i + .5, j + .5)) aim(c); } this.hit = goals.size > 0; }
+    if (!goals.size) {
+      end = this.nearestFree(bx, bz, ax, az, lab); if (!end && cap >= 60000) { let bd = 1e18, bc = -1; const gx = bx - this.x0 - .5, gz = bz - this.z0 - .5; for (let c = 0; c < label.length; c++) if (label[c] === lab) { const p = c % w - gx, q = ((c / w) | 0) - gz, d = p * p + q * q; if (d < bd) { bd = d; bc = c; } } if (bc >= 0) end = this.mid(bc); }
+      if (!end) return []; aim(this.cell(...end)); if (!want) this.hit = true;
     }
-    const raw = []; for (let c = near; c !== S && c >= 0; c = from[c]) raw.push([this.x0 + c % w + .5, this.z0 + ((c / w) | 0) + .5]);
-    raw.reverse(); if (tiles) return raw; if (near === G && raw.length) raw[raw.length - 1] = goal;
+    if (goals.has(S)) return tiles || !end ? [] : [end];
+    let raw = goals.size === 1 ? this.line(S, goals.values().next().value) : null;
+    if (!raw) {
+      if (!this.cost) { this.cost = new Int32Array(w * h); this.from = new Int32Array(w * h); this.seen = new Uint32Array(w * h); this.done = new Uint32Array(w * h); this.run = 0; this.fan = Array.from({ length: 32 }, () => []); }
+      const run = ++this.run, { cost, from, seen, done, fan } = this; for (const f of fan) f.length = 0;
+      const est = (x, z) => { const a = x < g0 ? g0 - x : x > g1 ? x - g1 : 0, b = z < h0 ? h0 - z : z > h1 ? z - h1 : 0; return a > b ? 5 * a + 2 * b : 5 * b + 2 * a; }; // a straight step costs 5, a slanted one 7
+      let f = est(S % w, (S / w) | 0), near = S, nd = f, left = cap, live = 1; cost[S] = 0; seen[S] = run; from[S] = -1; fan[f & 31].push(S);
+      while (live > 0) {
+        const pile = fan[f & 31]; if (!pile.length) { f++; continue; } const c = pile.pop(); live--; if (done[c] === run) continue; done[c] = run; if (goals.has(c)) { near = c; break; } if (left-- <= 0) break;
+        const x = c % w, z = (c / w) | 0, e = est(x, z), g = cost[c]; if (e < nd) { nd = e; near = c; }
+        for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) {
+          if (!i && !j) continue; const a = x + i, b = z + j; if (a < 0 || b < 0 || a >= w || b >= h) continue; const n = b * w + a; if (blocked[n] || done[n] === run || (i && j && (blocked[z * w + a] || blocked[b * w + x]))) continue;
+          const v = g + (i && j ? 7 : 5); if (seen[n] !== run || v < cost[n]) { cost[n] = v; seen[n] = run; from[n] = c; fan[(v + est(a, b)) & 31].push(n); live++; }
+        }
+      }
+      const way = []; for (let c = near; c >= 0; c = from[c]) way.push(c); way.reverse(); raw = []; // then pull it straight wherever that is no longer
+      for (let i = 0; i < way.length - 1;) { let j = Math.min(way.length - 1, i + 48), l = null; for (; j > i + 1; j -= j - i > 16 ? 4 : 1) if ((l = this.line(way[i], way[j]))) break; if (l) raw.push(...l); else { j = i + 1; raw.push(way[j]); } i = j; }
+    }
+    const pts = raw.map(c => this.mid(c)); if (tiles || !pts.length) return pts; if (end && goals.has(raw[raw.length - 1])) pts[pts.length - 1] = end;
     const out = []; let cx = ax, cz = az, i = 0;
-    while (i < raw.length) { let j = Math.min(raw.length - 1, i + 24); while (j > i && !this.clear(cx, cz, ...raw[j])) j--; out.push(raw[j]); [cx, cz] = raw[j]; i = j + 1; }
+    while (i < pts.length) { let j = Math.min(pts.length - 1, i + 24); while (j > i && !this.clear(cx, cz, ...pts[j])) j--; out.push(pts[j]); [cx, cz] = pts[j]; i = j + 1; }
     return out;
   }
 }
+// keep the part of a polygon above (s = 1) or below (s = -1) a height
+function clipY(q, y, s) { const o = []; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], p = (a[1] - y) * s, r = (b[1] - y) * s; if (p >= 0) o.push([a[0], a[1], a[2]]); if (p * r < 0) { const t = p / (p - r); o.push([a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t]); } } return o; }
+// how far a spot is from a polygon seen from above (0 inside it)
+function polyDist(q, x, z) { let d = 1e9, pos = 0, neg = 0; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], ux = b[0] - a[0], uz = b[2] - a[2], vx = x - a[0], vz = z - a[2], l = ux * ux + uz * uz, t = l ? Math.max(0, Math.min(1, (vx * ux + vz * uz) / l)) : 0, k = ux * vz - uz * vx; if (k > 1e-9) pos++; else if (k < -1e-9) neg++; d = Math.min(d, Math.hypot(vx - ux * t, vz - uz * t)); } return (pos && neg) || !(pos || neg) ? d : 0; }
 
 // ---------- overworld ----------
 const R = 300, EAST = 500, MW = R + EAST, WATER = -.62, N = MW + 1, NZ = 2 * R + 1; // the map runs from x -300 to 500 and z -300 to 300
@@ -157,11 +204,12 @@ function scatter(parts, spots, opt = {}) { // same model many times, split into 
   return out;
 }
 function cullChunks(x, z, far) { if (G.area !== over) return; for (const c of chunks) c.m.visible = Math.hypot(c.x - x, c.z - z) - c.r < Math.min(far, c.far); }
-function put(area, obj, x, z, ry = 0, r = 0, s = 1) { obj.position.set(x, area.y(x, z), z); obj.rotation.y = ry; if (s !== 1) obj.scale.setScalar(s); area.root.add(obj); if (r) area.block(x, z, r); return obj; }
-function putHouse(x, z, w, d, a, b, c, ry, o = {}) { const m = put(over, house(w, d, a, b, { roof2: c, ...o }), x, z, ry); ry % Math.PI ? over.blockBox(x, z, d + 1, w + 1) : over.blockBox(x, z, w + 1, d + 1); const s = Math.sin(ry), k = Math.cos(ry); over.lamps.push([x + s * (d / 2 + 1), 2, z + k * (d / 2 + 1), '#ffb765', 9]); HOUSES.push([x, z, ry % Math.PI ? d : w, ry % Math.PI ? w : d]); return m; }
+function put(area, obj, x, z, ry = 0, r = 0, s = 1) { obj.position.set(x, area.y(x, z), z); obj.rotation.y = ry; if (s !== 1) obj.scale.setScalar(s); area.root.add(obj); if (r) { if (!area.settled) area.room(x, z, r); area.shape(obj, x, z); } return obj; }
+function putHouse(x, z, w, d, a, b, c, ry, o = {}) { const m = put(over, house(w, d, a, b, { roof2: c, ...o }), x, z, ry), W = ry % Math.PI ? d + 1 : w + 1, D = ry % Math.PI ? w + 1 : d + 1; for (let i = x - W / 2 + .01; i <= x + W / 2; i += .5) for (let j = z - D / 2 + .01; j <= z + D / 2; j += .5) { const c = over.cell(i, j); if (c >= 0) over.blocked[c] = 1; } over.shape(m, x, z); const s = Math.sin(ry), k = Math.cos(ry); over.lamps.push([x + s * (d / 2 + 1), 2, z + k * (d / 2 + 1), '#ffb765', 9]); HOUSES.push([x, z, ry % Math.PI ? d : w, ry % Math.PI ? w : d]); return m; }
 function putPost(x, z) { put(over, PROPS.post(), x, z, 0, .2); over.lamps.push([x + .5, 2.3, z, '#ffc070', 11]); }
 const HP2 = Math.PI / 2; let lampTower;
 function buildOverworld() {
+  over.base = over.blocked.slice(); // water and cliffs
   mapPix = new Uint8ClampedArray(MW * 2 * R * 4);
   for (let cj = 0; cj < 12; cj++) for (let ci = 0; ci < MW / 50; ci++) {
     const pos = new Float32Array(2500 * 18), col = new Float32Array(2500 * 18); let o = 0;
@@ -180,16 +228,16 @@ function buildOverworld() {
   const sign = (x, z, ry) => { const s = PROPS.coinSign(); s.position.set(x, groundY(x, z) + 3.4, z); s.rotation.y = ry; over.root.add(s); };
   sign(23.6, 20, -HP2);
   lampTower = put(over, PROPS.lampTower(), 0, 18, 0, 2.7); put(over, PROPS.well(), -6.5, 24, .4, 1.2); put(over, PROPS.forge(), 19, 14.5, -.5, 1.4); over.lamps.push([18.6, 2, 15.6, '#ff8a3d', 18]);
-  put(over, PROPS.stall(), -7, 16, .5, 1.5); put(over, PROPS.cart(), 7, 36, .8, 1.2); put(over, PROPS.market(), 12, -7, 0, 2.4);
+  put(over, PROPS.stall(), -7, 16, .5, 1.5); put(over, PROPS.cart(), 7, 36, .8, 1.2); put(over, PROPS.market(), 12, -7, 0, 2.4); over.block(12, -7, 2.4);
   for (const [x, z] of [[-16, 14.6], [-15.2, 15], [9, 14.4], [17, 29.5], [-9.6, 41], [22.6, 16], [111, 14], [112, 14.6], [140, 18], [141, 18.6], [10, -146]]) put(over, PROPS.barrel(), x, z, x, .4);
   for (const [x, z] of [[9.2, 15.4], [-16.6, 15.6], [8.3, 14.6], [110.6, 15], [139.4, 30], [140.6, 30.4], [139.8, 31.2]]) put(over, PROPS.crate(), x, z, x, .5);
   for (const [x, z] of [[3.4, 9], [-3.4, 27], [3.4, 33], [-3, 4], [8, 20], [-8, 20.5], [-21, 6], [21, 3], [2.8, -14], [33, 21], [60, 24], [84, 28], [104, 21], [114, 27.5], [130, 27.5], [143, 21], [-2, 62], [-42, 92], [-86, 110], [-103, 116], [6, -136], [20, -130], [-14, -84], [-70, 7], [44, 92], [84, 112], [126, 62]]) putPost(x, z);
   { const f = []; for (let i = -4; i <= 4; i++) { f.push([-22 + i * 1.6, 35, 1, 0]); f.push([-22 + i * 1.6, 44, 1, 0]); } for (let i = 0; i < 9; i++) { f.push([-132 + i * 1.6, 96, 1, 0]); f.push([-132 + i * 1.6, 106, 1, 0]); f.push([-96 + i * 1.6, 128, 1, 0]); } scatter([box(1.7, .1, .08, '#8a6a48', 0, .75), box(1.7, .1, .08, '#8a6a48', 0, .4), box(.14, 1, .14, '#6e4f34', .8, .5)], f); f.forEach(([x, z]) => over.blockBox(x, z, 1.6, .4)); const crop = []; for (let i = 0; i < 12; i++) for (let j = 0; j < 7; j++) crop.push([-28.6 + i * 1.15, 36.5 + j * 1.05, rr(.8, 1.15), i + j]); for (let i = 0; i < 26; i++) for (let j = 0; j < 14; j++) crop.push([-150 + i * 1.2, 122 + j * 1.2, rr(.8, 1.2), i + j]); scatter([...[0, 1, 2, 3].map(i => cyl(.02, .03, .9, 3, '#d8b64c', Math.sin(i * 1.6) * .1, .45, Math.cos(i * 1.6) * .1, .1 * i - .15)), ...[0, 1, 2, 3].map(i => cyl(.05, .04, .22, 4, '#efcf66', Math.sin(i * 1.6) * .14, .95, Math.cos(i * 1.6) * .14))], crop, { flat: 1, far: 65 }); }
   // Saltmarket, the port and market town
   for (const h of [[108, 10, 8, 6, '#f0e4cc', '#3f7f8a', '#4c8d98', 0], [121, 8, 7, 6, '#e8d8d0', '#b8603c', '#c66c46', 0], [134, 9, 7, 6, '#dfe4e0', '#5a6f9a', '#677ca8', 0], [106, 39, 7, 6, '#efe3cc', '#8a4a5a', '#985768', Math.PI], [119, 41, 9, 7, '#d8d4c8', '#3f7f8a', '#4c8d98', Math.PI], [133, 40, 7, 6, '#eadcc0', '#a8703c', '#b67c46', Math.PI]]) putHouse(...h);
-  sign(119, 36.8, Math.PI); put(over, PROPS.market(), 122, 24, 0, 2.4);
+  sign(119, 36.8, Math.PI); put(over, PROPS.market(), 122, 24, 0, 2.4); over.block(122, 24, 2.4);
   [[112, 30, 2.6], [130, 31, 3.6], [112, 18, .4], [132, 17.4, -.4]].forEach(([x, z, r]) => put(over, PROPS.stall(), x, z, r, 1.4));
-  for (const z of [16, 34]) { const d = put(over, PROPS.dock(), 156, z); d.position.y = -.1; for (let i = 148; i < 163; i++) for (let j = z - 1; j < z + 1; j++) { const c = over.cell(i + .5, j + .5); over.blocked[c] = 0; } DOCKS.push(z); const b = PROPS.boat(); b.position.set(160, WATER, z + 4); b.rotation.y = .2; over.root.add(b); }
+  for (const z of [16, 34]) { const d = put(over, PROPS.dock(), 156, z); d.position.y = -.1; for (let i = 148; i < 163; i++) for (let j = z - 1; j < z + 1; j++) { over.open(i + .5, j + .5); } DOCKS.push(z); const b = PROPS.boat(); b.position.set(160, WATER, z + 4); b.rotation.y = .2; over.root.add(b); }
   // Hoarfell
   for (const h of [[4, -148, 7, 6, '#a88a6a', '#e8f0f4', '#d3e0e8', 0], [16, -152, 9, 6, '#9a7c5e', '#e8f0f4', '#d3e0e8', 0], [28, -146, 7, 6, '#a88a6a', '#e8f0f4', '#d3e0e8', 0]]) putHouse(...h);
   sign(28, -142, 0); put(over, PROPS.snowman(), 9, -134, .5, .5); put(over, PROPS.snowman(), 23, -134.5, -.5, .5);
@@ -198,8 +246,8 @@ function buildOverworld() {
   // Barleyholt
   for (const h of [[-122, 104, 7, 6, '#efe3cc', '#a8503c', '#b65c44', HP2], [-110, 99, 8, 6, '#e6d2b2', '#6f7d45', '#7c8b4f', 0], [-97, 102, 6, 5, '#e2d3b4', '#a8703c', '#b67c46', -HP2], [-119, 121, 9, 7, '#a8503c', '#5a4a4a', '#665454', Math.PI]]) putHouse(...h); put(over, PROPS.well(), -106, 109, 0, 1.2); put(over, PROPS.cart(), -89, 122.4, 2, 1.2);
   // the six newer towns share one layout, each in its own colours
-  for (const t of NEWT) { const { x, z, wall: w, roof: a, roof2: b } = t; for (const [p, q, W, D, ry] of [[-10, -12, 7, 6, 0], [0, -14, 8, 6, 0], [10, -12, 6.5, 5.5, 0], [-8, 14, 7, 6, Math.PI], [8, 14, 7, 6, Math.PI], [16, 1, 7, 6, -HP2]]) putHouse(x + p, z + q, W, D, w, a, b, ry); sign(x, z - 10.2, 0); put(over, PROPS.market(), x, z, 0, 2.4); for (const [p, q] of [[-7, -7], [8, -6], [-7, 7.5], [8, 7.5], [0, 10]]) putPost(x + p, z + q); put(over, PROPS.barrel(), x + 12, z - 7.6, 0, .4); put(over, PROPS.crate(), x + 13, z + 7, .4, .5); }
-  for (const [x, z, b] of ISLEDOCK) { const d = put(over, PROPS.dock(), x, z); d.position.y = -.1; for (let i = x - 8; i < x + 7; i++) for (let j = z - 1; j < z + 1; j++) { const c = over.cell(i + .5, j + .5); if (c >= 0) over.blocked[c] = 0; } const s = PROPS.boat(); s.position.set(x - 3, WATER, z + 4); s.rotation.y = 1.4; over.root.add(s); }
+  for (const t of NEWT) { const { x, z, wall: w, roof: a, roof2: b } = t; for (const [p, q, W, D, ry] of [[-10, -12, 7, 6, 0], [0, -14, 8, 6, 0], [10, -12, 6.5, 5.5, 0], [-8, 14, 7, 6, Math.PI], [8, 14, 7, 6, Math.PI], [16, 1, 7, 6, -HP2]]) putHouse(x + p, z + q, W, D, w, a, b, ry); sign(x, z - 10.2, 0); put(over, PROPS.market(), x, z, 0, 2.4); over.block(x, z, 2.4); for (const [p, q] of [[-7, -7], [8, -6], [-7, 7.5], [8, 7.5], [0, 10]]) putPost(x + p, z + q); put(over, PROPS.barrel(), x + 12, z - 7.6, 0, .4); put(over, PROPS.crate(), x + 13, z + 7, .4, .5); }
+  for (const [x, z, b] of ISLEDOCK) { const d = put(over, PROPS.dock(), x, z); d.position.y = -.1; for (let i = x - 8; i < x + 7; i++) for (let j = z - 1; j < z + 1; j++) { over.open(i + .5, j + .5); } const s = PROPS.boat(); s.position.set(x - 3, WATER, z + 4); s.rotation.y = 1.4; over.root.add(s); }
   put(over, PROPS.tent('#5a4f5e'), 246, -88, 2, 2.1); for (let i = 0; i < 8; i++) { const a = i * .785; put(over, mesh([box(1.1, 4 + (i % 3), .9, '#4f5c6c', 0, 2), box(.5, .5, .95, '#7fd0ff', 0, 2.6)]), 236 + Math.sin(a) * 12, -96 + Math.cos(a) * 12, a, .8); } for (let i = 0; i < 9; i++) { const a = i * .698; put(over, mesh([cone(.3, 2.6, 5, '#5a4a52', 0, 1.1, 0, .3), cone(.2, 1.8, 5, '#6b5a62', .4, .8, .2, 0, 0, -.5)]), -262 + Math.sin(a) * 11, 150 + Math.cos(a) * 11, a, .5); }
   for (let i = 0; i < 150; i++) { const x = rnd() * 560 - 280, z = rnd() * 560 - 280, k = landAt(x, z); if (!['crystal', 'canyon', 'storm'].includes(k) || pathDist(x, z) < 4 || !over.free(x, z) || CLEAR.some(c => Math.hypot(x - c[0], z - c[1]) < c[2] + 2)) continue; const s = .7 + rnd() * .8; if (k === 'crystal') { put(over, PROPS.crystals(), x, z, rnd() * 6, 1.5, s); if (rnd() < .5) over.lamps.push([x, 1.5, z + 1.5, '#8fb8ff', 10]); } else if (k === 'canyon') put(over, PROPS.mesa(), x, z, rnd() * 6, 2.2, s); else put(over, PROPS.spire(), x, z, rnd() * 6, 1.8, s); }
   // Mirefen huts, barrow gate, Cinderlands
@@ -227,22 +275,24 @@ let w = rnd() * land.trees.reduce((n, q) => n + q[1], 0), t = land.trees[0][0]; 
   scatter([0, 1, 2, 3, 4].map(i => [place(new THREE.ConeGeometry(.05, .5, 3), Math.sin(i * 1.3) * .14, .22, Math.cos(i * 1.3) * .14, .25 * Math.cos(i), 0, .25 * Math.sin(i)), i % 2 ? '#8dbb55' : '#76a54c']), many(27000, 1.9, green), F);
   for (const c of ['#f3e9d2', '#e86f5c', '#8f7fe0']) scatter([cyl(.015, .015, .36, 3, '#5f9148', 0, .18), ball(.075, c, 0, .4), ball(.03, '#f5d35a', 0, .46), cyl(.015, .015, .26, 3, '#5f9148', .16, .13, .05), ball(.06, c, .16, .28, .05)], many(1400, 2, green), F);
   scatter([0, 1, 2, 3].map(i => cyl(.02, .03, 1.3 + i * .15, 3, '#7c8f4a', Math.sin(i * 2) * .16, .65, Math.cos(i * 2) * .16, .08)).concat([cyl(.06, .06, .3, 5, '#7a5236', 0, 1.35, .16)]), many(260, 2, (x, z) => LAND.marsh(x, z) > .6 && groundY(x, z) < .3), F);
-  scatter([rock(.5, '#8f8a86', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), rock(.28, '#a19b95', .5, .1, .25, 1)], many(800, 2.4, green)); scatter([rock(.6, '#dfe8ee', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), rock(.4, '#8b93a0', .4, .1, .3, 1)], many(300, 2.4, (x, z) => LAND.snow(x, z) > .6));
-  scatter([rock(.6, '#4c4048', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), gem(.12, '#ff7a3a', .3, .4, .4)], many(200, 2.4, (x, z) => LAND.ash(x, z) > .6)); { const c = many(130, 2.6, (x, z) => LAND.desert(x, z) > .7 && clearOf(x, z, 2)); c.forEach(s => over.block(s[0], s[1], .3)); scatter([cyl(.24, .28, 1.8, 7, '#5f9158', 0, .9), ball(.24, '#5f9158', 0, 1.8), cyl(.13, .13, .5, 6, '#6fa565', .38, .9, 0, 0, 0, 1.57), cyl(.13, .13, .7, 6, '#6fa565', .6, 1.2), ball(.09, '#e86f8c', 0, 2.05)], c); }
+  const boulders = l => { l.forEach(s => { if (s[2] > .85) over.mark(over.cell(s[0], s[1])); }); return l; };
+  scatter([rock(.5, '#8f8a86', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), rock(.28, '#a19b95', .5, .1, .25, 1)], boulders(many(800, 2.4, green))); scatter([rock(.6, '#dfe8ee', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), rock(.4, '#8b93a0', .4, .1, .3, 1)], boulders(many(300, 2.4, (x, z) => LAND.snow(x, z) > .6)));
+  scatter([rock(.6, '#4c4048', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), gem(.12, '#ff7a3a', .3, .4, .4)], boulders(many(200, 2.4, (x, z) => LAND.ash(x, z) > .6))); { const c = many(130, 2.6, (x, z) => LAND.desert(x, z) > .7 && clearOf(x, z, 2)); c.forEach(s => over.block(s[0], s[1], .3)); scatter([cyl(.24, .28, 1.8, 7, '#5f9158', 0, .9), ball(.24, '#5f9158', 0, 1.8), cyl(.13, .13, .5, 6, '#6fa565', .38, .9, 0, 0, 0, 1.57), cyl(.13, .13, .7, 6, '#6fa565', .6, 1.2), ball(.09, '#e86f8c', 0, 2.05)], c); }
   scatter([cyl(.05, .07, .22, 6, '#efe4cf', 0, .11), [place(new THREE.SphereGeometry(.17, 7, 4, 0, 6.3, 0, 1.6), 0, .19), '#cf4f42'], cyl(.03, .04, .14, 6, '#efe4cf', .2, .07), [place(new THREE.SphereGeometry(.1, 6, 3, 0, 6.3, 0, 1.6), .2, .12), '#cf4f42']], many(520, 2, (x, z) => LAND.wood(x, z) > .6 || LAND.elder(x, z) > .6), F);
   scatter([0, 1, 2, 3, 4].map(i => ball(.13, i % 2 ? '#a878b8' : '#8f5fa0', Math.sin(i * 1.3) * .2, .16 + (i % 3) * .08, Math.cos(i * 1.3) * .2)), many(1500, 2, (x, z) => LAND.moor(x, z) > .5), F); scatter([0, 1, 2, 3, 4, 5].map(i => box(.09, .015, .07, i % 2 ? '#f7c4d2' : '#ee9fb6', Math.sin(i * 2.1) * .5, .05, Math.cos(i * 1.7) * .5, 0, i)), many(1500, 1, (x, z) => LAND.cherry(x, z) > .5), F);
-  scatter([0, 1, 2, 3, 4].map(i => cone(.12, 1, 3, i % 2 ? '#3f9a4a' : '#58b858', Math.sin(i * 1.26) * .32, .32, Math.cos(i * 1.26) * .32, Math.cos(i * 1.26) * 1, 0, -Math.sin(i * 1.26) * 1)), many(420, 2, (x, z) => LAND.jungle(x, z) > .5), F); scatter([rock(.7, '#a8553a', 0, .25, 0, .4, .2, 0, 1.3, .8, 1), rock(.4, '#c9744a', .5, .1, .3, 1)], many(220, 2.4, (x, z) => LAND.canyon(x, z) > .6)); scatter([gem(.22, '#8fb8ff', 0, .3, 0, .2, 0, .2, 1, 2, 1), gem(.16, '#c9a2ff', .25, .2, .1, 0, 0, -.5, 1, 2, 1)], many(320, 2, (x, z) => LAND.crystal(x, z) > .6), F);
-  buildIsles(clearOf, F);
+  scatter([0, 1, 2, 3, 4].map(i => cone(.12, 1, 3, i % 2 ? '#3f9a4a' : '#58b858', Math.sin(i * 1.26) * .32, .32, Math.cos(i * 1.26) * .32, Math.cos(i * 1.26) * 1, 0, -Math.sin(i * 1.26) * 1)), many(420, 2, (x, z) => LAND.jungle(x, z) > .5), F); scatter([rock(.7, '#a8553a', 0, .25, 0, .4, .2, 0, 1.3, .8, 1), rock(.4, '#c9744a', .5, .1, .3, 1)], boulders(many(220, 2.4, (x, z) => LAND.canyon(x, z) > .6))); scatter([gem(.22, '#8fb8ff', 0, .3, 0, .2, 0, .2, 1, 2, 1), gem(.16, '#c9a2ff', .25, .2, .1, 0, 0, -.5, 1, 2, 1)], many(320, 2, (x, z) => LAND.crystal(x, z) > .6), F);
+  buildIsles(clearOf, F); over.settle();
 }
 { const y0 = over.y; over.y = (x, z) => x > 148 && onDock(x, z) && x > 148.6 ? Math.max(.05, y0(x, z)) : y0(x, z); }
 
 // ---------- the eastern islands: scenery ----------
 function buildIsles(clearOf, F) {
+  const boulders = l => { l.forEach(s => { if (s[2] > .85) over.mark(over.cell(s[0], s[1])); }); return l; };
   const on = (k, n, gap = 2, s0 = .7) => { const I = ISL.find(i => i.k === k), a = []; for (let i = 0; i < n * 6 && a.length < n; i++) { const q = rnd() * 6.3, d = Math.sqrt(rnd()) * (I.q + 2), x = I.x + Math.sin(q) * d, z = I.z + Math.cos(q) * d; if (over.free(x, z) && !onDock(x, z, 1) && pathDist(x, z) > gap && groundY(x, z) > -.1 && !NEWT.some(t => Math.hypot(x - t.x, z - t.z) < 14)) a.push([x, z, s0 + rnd() * .7, rnd() * 6]); } return a; };
   const tuft = (a, b) => [0, 1, 2, 3, 4].map(i => [place(new THREE.ConeGeometry(.05, .5, 3), Math.sin(i * 1.3) * .14, .22, Math.cos(i * 1.3) * .14, .25 * Math.cos(i), 0, .25 * Math.sin(i)), i % 2 ? a : b]), bloom = c => [cyl(.015, .015, .36, 3, '#5f9148', 0, .18), ball(.085, c, 0, .4), ball(.035, '#fff3c0', 0, .47), cyl(.015, .015, .26, 3, '#5f9148', .16, .13, .05), ball(.07, c, .16, .28, .05)];
   scatter(tuft('#c8cc55', '#a3b84a'), on('honey', 1100, 1.9), F); for (const c of ['#ffd84a', '#f39ad0', '#ffffff', '#b48af0']) scatter(bloom(c), on('honey', 380), F); scatter(tuft('#5fa8a0', '#4f8f94'), on('glow', 900, 1.9), F); scatter(tuft('#8fb080', '#7a9f78'), on('drown', 600, 1.9), F); scatter(tuft('#b0a85a', '#96944c'), on('fossil', 800, 1.9), F);
   scatter([0, 1, 2, 3, 4].map(i => cone(.13, 1.1, 3, i % 2 ? '#5a944e' : '#74ad55', Math.sin(i * 1.26) * .32, .32, Math.cos(i * 1.26) * .32, Math.cos(i * 1.26), 0, -Math.sin(i * 1.26))), on('fossil', 260), F); scatter([cyl(.05, .07, .22, 6, '#efe4cf', 0, .11), [place(new THREE.SphereGeometry(.2, 7, 4, 0, 6.3, 0, 1.6), 0, .19), '#8a6ae0'], cyl(.03, .04, .14, 6, '#efe4cf', .24, .07), [place(new THREE.SphereGeometry(.12, 6, 3, 0, 6.3, 0, 1.6), .24, .12), '#5fd0c0']], on('glow', 520), F);
-  scatter([rock(.5, '#8f8a86', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), rock(.28, '#a19b95', .5, .1, .25, 1)], [...on('honey', 40, 2.6), ...on('fossil', 70, 2.6)]); scatter([rock(.55, '#6f8f8a', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), box(.7, .3, .5, '#8fb0a8', .7, .15, .2, .2, .5)], on('drown', 90, 2.6)); scatter([rock(.6, '#3a3036', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), gem(.12, '#ff7a3a', .3, .4, .4)], on('scorch', 170, 2.4)); scatter([gem(.24, '#b9a2ff', 0, .32, 0, .2, 0, .2, 1, 2, 1), gem(.16, '#8fe8ff', .25, .2, .1, 0, 0, -.5, 1, 2, 1)], on('star', 210), F); scatter([rock(.5, '#4a4568', 0, .2, 0, .4, .2, 0, 1.2, .8, 1)], on('star', 90, 2.4));
+  scatter([rock(.5, '#8f8a86', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), rock(.28, '#a19b95', .5, .1, .25, 1)], boulders([...on('honey', 40, 2.6), ...on('fossil', 70, 2.6)])); scatter([rock(.55, '#6f8f8a', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), box(.7, .3, .5, '#8fb0a8', .7, .15, .2, .2, .5)], boulders(on('drown', 90, 2.6))); scatter([rock(.6, '#3a3036', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), gem(.12, '#ff7a3a', .3, .4, .4)], boulders(on('scorch', 170, 2.4))); scatter([gem(.24, '#b9a2ff', 0, .32, 0, .2, 0, .2, 1, 2, 1), gem(.16, '#8fe8ff', .25, .2, .1, 0, 0, -.5, 1, 2, 1)], on('star', 210), F); scatter([rock(.5, '#4a4568', 0, .2, 0, .4, .2, 0, 1.2, .8, 1)], boulders(on('star', 90, 2.4)));
   const big = (k, n, prop, r, lamp, gap = 5) => { let left = n; for (const [x, z, s, a] of on(k, n * 8, gap)) { if (!left) break; if (!clearOf(x, z, gap) || !over.free(x + r, z) || !over.free(x - r, z)) continue; left--; put(over, PROPS[prop](), x, z, a, r, .8 + s * .3); if (lamp) over.lamps.push([x, 1.2, z + 1, lamp, 9]); } };
   big('honey', 12, 'hive', .8); big('glow', 34, 'glowshroom', .4, '#6ff0d8', 3); big('drown', 16, 'drownedcol', .9); big('fossil', 4, 'ribs', 2.4, null, 7); big('fossil', 5, 'bigskull', 1.5); big('scorch', 14, 'lavapool', 2, '#ff7a2a'); big('scorch', 9, 'spire', 1.8, '#ff7a3a'); big('star', 9, 'meteor', 1.8, '#b9a2ff'); big('star', 14, 'crystals', 1.4, '#a8b8ff');
   put(over, PROPS.wreck(), 318, 108, .7, 3); put(over, PROPS.wreck(), 344, 156, 2.2, 3);
@@ -280,4 +330,5 @@ function buildBarrow() {
   for (const [i, j] of [[17.7, 40.7], [23.3, 40.7], [18.4, 35.9], [22.6, 35.9], [18.4, 28.7], [22.6, 28.7], [2.7, 27.7], [10.3, 35.3], [30.7, 27.7], [38.3, 35.3], [18.4, 22.3], [22.6, 22.3], [12.7, 14.7], [28.3, 14.7], [32.7, 21.3], [38.3, 15.7], [18.4, 10.3], [22.6, 10.3], [11.7, 1.7], [29.3, 1.7]]) { P('torch', i, j, 0, .35); a.lamps.push([DX + i * 2, 2.3, j * 2, '#7fdcff', 26]); }
   put(a, PROPS.stairs(), DX + 41, 90.6, 0); a.blockBox(DX + 41, 91.4, 3, 1.2);
   a.lamps.push([DX + 41, 3, 88, '#ffd9a0', 22]);
+  a.settle();
 }

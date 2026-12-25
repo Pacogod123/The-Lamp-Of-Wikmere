@@ -123,12 +123,12 @@ const quickPotion = () => { const id = HEALS.filter(count); if (!id.length) retu
 function heal(v) { const m = stats().max, d = Math.min(v, m - G.hp); if (d >= 1) floater(P, '+' + Math.round(d), 'heal'); if (d > 0) G.hp += d; }
 
 // ---------- experience and story ----------
-function addSkill(k, v, quiet) {
-  const a = L(k), max = stats().max; G.skills[k] += Math.round(v); const b = L(k); if (!quiet) floater(P, `+${Math.round(v)} ${SKILLS[k].n.toLowerCase()}`, 'xp'); G.last = k;
+function addSkill(k, v) {
+  v = Math.round(v); const a = L(k), max = stats().max; G.skills[k] += v; const b = L(k); if (v > 0) xpNow[k] = (xpNow[k] || 0) + v; G.last = k;
   if (b > a) { if (k === 'hp') G.hp += stats().max - max; const u = unlocks(k).filter(x => x[0] > a && x[0] <= b).map(x => x[1]); sfx('level'); burst(P.x, P.y + 1, P.z, '#ffe08a', 30, 5); banner(`${SKILLS[k].n} level ${b}`, u.length ? 'New: ' + u.slice(0, 2).join(', ') : ''); log(`${SKILLS[k].n} is now level ${b}.`, '#ffe08a'); }
   changed();
 }
-function addXp(v) { ['atk', 'str', 'def', 'hp'].forEach(k => addSkill(k, v * 6, true)); } // story rewards train all four fighting skills
+function addXp(v) { ['atk', 'str', 'def', 'hp'].forEach(k => addSkill(k, v * 6)); } // story rewards train all four fighting skills
 function reward(xp, coins) { if (coins) { G.coins += coins; log(`You got: ${coins} coins`, '#ffe08a'); } addXp(xp); sfx('quest'); }
 function advance(stage, xp, coins) { const nt = STORY[stage].t !== STORY[G.stage].t; G.stage = stage; reward(xp, coins); if (nt && stage < 11) banner(STORY[stage].t, 'New chapter'); changed(); save(); }
 const goalAt = () => tutAt() || aimSpot();
@@ -197,7 +197,7 @@ function hitMob(e, mult = 1) {
   const crit = Math.random() * 100 < s.crit, v = Math.max(1, Math.round(s.dmg * mult * rr(.8, 1.2) * (crit ? 1.8 : 1))), real = Math.min(v, e.hp);
   NET.hit(e, real); e.hp -= v; e.flash = .14; floater(e, v, crit ? 'crit' : 'hit'); burst(e.x, e.y + e.h * .6, e.z, e.kind === 'skeleton' || e.kind === 'king' ? '#e8e0c8' : e.kind === 'wight' ? '#8fe8ff' : e.kind === 'golem' ? '#d3ab6d' : e.kind === 'treant' ? '#6fae52' : '#e2584a', crit ? 14 : 7, 3); sfx(crit ? 'crit' : 'hit');
   if (s.leech) heal(s.leech * 2); if (crit && !calm) cam.shake = Math.max(cam.shake, .18);
-  const x = real * 3.6; if (s.style === 'arch') addSkill('arch', x, true); else if (s.style === 'magic') addSkill('magic', x + spell().lvl * .5, true); else if (G.style === 'all') ['atk', 'str', 'def'].forEach(k => addSkill(k, x / 2, true)); else addSkill(G.style, x, true); addSkill('hp', real * 1.6, true);
+  const x = real * 3.6; if (s.style === 'arch') addSkill('arch', x); else if (s.style === 'magic') addSkill('magic', x + spell().lvl * .5); else if (G.style === 'all') ['atk', 'str', 'def'].forEach(k => addSkill(k, x / 2)); else addSkill(G.style, x); addSkill('hp', real * 1.6);
   if (e.hp <= 0) killMob(e);
 }
 function killMob(e, theirs) {
@@ -273,10 +273,11 @@ function heroTick() {
 }
 function heroGoal(n, steps) {
   const g = P.goal, e = g.e, s = stats(), A = G.area, live = ['mob', 'folk', 'peer'].includes(e.type) || !!(e.type === 'node' && e.m), [ex, ez] = e.type === 'mob' ? endOf(e) : [e.x, e.z], dist = (x, z) => Math.hypot(ex - x, ez - z);
-  const reach = (x, z) => e.type === 'peer' ? 2.2 : e.type === 'mob' ? (s.range && A.clear(x, z, ex, ez) ? s.range : 1.35) + e.r : e.reach, near = (x, z) => dist(x, z) <= reach(x, z), d = dist(P.x, P.z);
+  const reach = (x, z) => e.type === 'peer' ? 2.2 : e.type === 'mob' ? (s.range && A.clear(x, z, ex, ez) ? s.range : 1.35) + e.r : e.reach, near = (x, z) => dist(x, z) <= reach(x, z) && (g.loose || (s.range && e.type === 'mob' && dist(x, z) > 1.35 + e.r) || A.sees(x, z, ex, ez, e.r || .5)), far = (e.type === 'peer' ? 2.2 : e.type === 'mob' ? (s.range || 1.35) + e.r : e.reach) + .1, d = dist(P.x, P.z);
   if (e.dead || (e.type === 'node' && e.gone) || e.area !== A) { P.goal = null; P.path = []; return; }
   if (!near(P.x, P.z) && !(!live && g.tried && !P.path.length && d < reach(P.x, P.z) + 1.6)) {
-    if (live || !g.tried) { P.path = A.path(P.x, P.z, ex, ez, 60000, true); if (!live) g.tried = true; }
+    const at = A.cell(ex, ez); if (!g.tried || (live && (!P.path.length || g.at !== at))) { // walk to the closest side of it; plan again only when it has moved
+      const plan = () => P.path = A.path(P.x, P.z, ex, ez, 200000, true, { r: far, ok: near }); plan(); if (!A.hit && !g.loose) { g.loose = true; plan(); g.loose = live ? false : true; } g.tried = true; g.at = at; }
     if (!P.path.length) { if (d > reach(P.x, P.z) + 1.6 || (g.stuck = (g.stuck || 0) + 1) > 4) { P.goal = null; log("You can't get there."); } return; }
     for (let i = 0; i < n; i++) { const [x, z] = steps[steps.length - 1], p = nextTile(P, x, z); if (!p) break; steps.push(p); if (near(...p)) { P.path = []; break; } } return;
   }
@@ -409,8 +410,9 @@ function mobTick(e, mobs) { // what a monster decides, once every tick
   e.cool = Math.max(0, (e.cool || 0) - 1); if (e.act >= 0) return;
   if (d.slam && e.slamT <= 0 && dist < 9) { const k = e.half ? .75 : 1; e.slamT = d.slam[0] * k + 1.2; slam(hx, hz, d.slam[1], 2.4, d.slam[2], e); NET.slam(e, hx, hz, d.slam[1], 2.4, d.slam[2]); if (e.half) for (let i = 0; i < 2; i++) slam(hx + rr(-5, 5), hz + rr(-5, 5), d.slam[1] * .8, 3, d.slam[2], e); e.act = 0; e.big = true; e.cool = Math.max(e.cool, 3); sfx('roar'); return; }
   const over1 = dist < .8 || mobs.some(o => o !== e && !o.dead && same([e.x, e.z], endOf(o))); if (over1) { const o = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [Math.floor(e.x) + .5 + a, Math.floor(e.z) + .5 + b]).filter(p => A.free(...p) && !taken(p)); if (o.length) { e.steps = [[e.x, e.z], pick(o)]; return; } }
-  if (dist <= reach && (d.style === 'melee' || dist < 2.5 || A.clear(e.x, e.z, hx, hz))) { e.path = []; if (e.cool <= 0) { e.act = 0; e.big = false; e.hitDone = false; e.cool = d.ticks; } return; }
-  if (e.slow > 0 && G.tickN % 2) return; e.path = A.path(e.x, e.z, hx, hz, 2500, true); const st = [[e.x, e.z]]; for (let i = 0; i < d.tiles; i++) { const p = nextTile(e, ...st[st.length - 1]); if (!p || taken(p)) break; st.push(p); if (Math.hypot(p[0] - hx, p[1] - hz) <= reach - .3) break; } if (st.length > 1) e.steps = st;
+  if (dist <= reach && (d.style === 'melee' ? A.sees(e.x, e.z, hx, hz, 0) : dist < 2.5 || A.clear(e.x, e.z, hx, hz))) { e.path = []; if (e.cool <= 0) { e.act = 0; e.big = false; e.hitDone = false; e.cool = d.ticks; } return; }
+  const around = ([x, z]) => { const cx = Math.floor(x) + .5, cz = Math.floor(z) + .5, now = Math.hypot(cx - hx, cz - hz); let best = null, bd = now - .05; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { if (!i && !j) continue; const p = [cx + i, cz + j], q = Math.hypot(p[0] - hx, p[1] - hz); if (q < bd && A.free(...p) && (!i || !j || (A.free(cx + i, cz) && A.free(cx, cz + j))) && !taken(p)) { bd = q; best = p; } } return best; }; // step round another monster instead of queueing behind it
+  if (e.slow > 0 && G.tickN % 2) return; { const at = A.cell(hx, hz); if (!e.path.length || e.at !== at) { e.path = A.path(e.x, e.z, hx, hz, 2500, true); e.at = at; } } const st = [[e.x, e.z]]; for (let i = 0; i < d.tiles; i++) { const l = st[st.length - 1]; let p = nextTile(e, ...l); if (!p) break; if (taken(p)) { e.path = []; p = same(p, [hx, hz]) ? null : around(l); if (!p) break; } st.push(p); if (Math.hypot(p[0] - hx, p[1] - hz) <= reach - .3) break; } if (st.length > 1) e.steps = st;
 }
 function updateNpc(e, dt) { const d = Math.hypot(P.x - e.x, P.z - e.z); if (e.rot0 === undefined) e.rot0 = e.rot; if (d < 5) face(e, P.x, P.z, dt, 4); else e.rot += Math.atan2(Math.sin(e.rot0 - e.rot), Math.cos(e.rot0 - e.rot)) * dt * 2; place3(e); const work = e.id === 'bram' && d > 5; animate(e.m, { move: 0, act: work ? (G.time * .9) % 1.6 < 1 ? (G.time * .9) % 1.6 : -1 : -1, verb: 'chop' }, G.time + e.x, dt); }
 function travel(area, x, z) { G.area = area; over.root.visible = area === over; barrow.root.visible = area === barrow; Object.assign(P, { x, z, y: area.y(x, z), path: [], goal: null, job: null, steps: null, make: null }); cam.x = x; cam.z = z; cam.y = P.y; lampPool.forEach(l => { l.src = null; l.intensity = 0; }); slams.splice(0).forEach(s => scene.remove(s.a, s.b)); blendMood(1); actT = 0; drawMap(); changed(); }
