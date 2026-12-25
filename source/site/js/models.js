@@ -53,14 +53,15 @@ const group = (...kids) => { const g = new THREE.Group(); kids.forEach(k => k &&
 
 // ---------- gear, held in the hand (grip at the origin, blade along +y) ----------
 const METAL = { rusty: '#9a7358', iron: '#aab4bd', steel: '#d3e1ec', barrow: '#7fd0c4', star: '#b9a2ff', crystal: '#a8d8ff' };
+const bladeTip = (r, h, flat) => new THREE.ConeGeometry(r, h, 4).rotateY(Math.PI / 4).scale(1, 1, flat);
 const GEAR = {
-  sword: t => mesh([box(.05, .24, .05, '#5b3a28', 0, 0, 0), ball(.055, '#c9a24a', 0, -.15), box(.3, .06, .08, '#c9a24a', 0, .14), box(.11, .78, .035, METAL[t], 0, .55), [place(new THREE.ConeGeometry(.078, .18, 4), 0, 1.03, 0, 0, Math.PI / 4, 0, 1, 1, .4), METAL[t]]]),
+  sword: t => mesh([box(.05, .24, .05, '#5b3a28', 0, 0, 0), ball(.055, '#c9a24a', 0, -.15), box(.3, .06, .08, '#c9a24a', 0, .14), box(.11, .78, .035, METAL[t], 0, .55), [place(bladeTip(.0778, .2, .318), 0, 1.04), METAL[t]]]),
   axe: t => mesh([cyl(.03, .035, 1, 6, '#6b4630', 0, .3), box(.3, .3, .05, METAL[t], .17, .66), box(.07, .42, .03, '#e8eef2', .33, .66), box(.1, .14, .1, METAL[t], 0, .66)]),
   hammer: t => mesh([cyl(.032, .038, 1, 6, '#5a3d2c', 0, .3), box(.46, .26, .26, METAL[t], 0, .8), box(.06, .3, .3, '#c9a24a', -.14, .8), box(.06, .3, .3, '#c9a24a', .14, .8)]),
   shield: t => mesh([cyl(.36, .36, .06, 10, t === 'rusty' ? '#8a5a36' : '#7d4a33', 0, 0, 0, Math.PI / 2), ring(.36, .035, METAL[t], 0, 0, .01), ball(.1, METAL[t], 0, 0, .05), box(.62, .05, .03, METAL[t], 0, 0, .035)]),
   pick: (t = 'iron') => mesh([cyl(.03, .035, 1, 6, '#6b4630', 0, .3), box(.4, .08, .08, METAL[t], .16, .78, 0, 0, 0, -.25), box(.4, .08, .08, METAL[t], -.16, .78, 0, 0, 0, .25)]),
   rod: (t = 'iron') => mesh([cyl(.012, .03, 1.9, 5, t === 'iron' ? '#a8763f' : '#e4ddd0', 0, .7), cyl(.006, .006, 1.4, 3, '#f3efe2', .0, 1.1, .45, .9)]),
-  spear: () => mesh([cyl(.028, .028, 1.7, 5, '#7a5a3a', 0, .2), [place(new THREE.ConeGeometry(.08, .3, 4), 0, 1.18), '#b9c0b4']]),
+  spear: () => mesh([cyl(.028, .028, 1.7, 5, '#7a5a3a', 0, .2), [place(bladeTip(.09, .3, .45), 0, 1.18), '#b9c0b4']]),
   snuffer: () => mesh([cyl(.05, .06, 2.1, 6, '#3c3550', 0, .2), cyl(.06, .34, .5, 8, '#c9a24a', 0, 1.35), ring(.34, .04, '#8c6c28', 0, 1.1, 0, Math.PI / 2), ball(.08, '#c9a24a', 0, 1.65)])
 };
 

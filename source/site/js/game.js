@@ -195,8 +195,8 @@ function updateShots(dt) { for (let i = shots.length - 1; i >= 0; i--) { const s
 function hitMob(e, mult = 1, extra) { // extra: a second strike or a spark from a mega rare, which cannot set off another
   if (e.dead) return; const s = stats(); if (!extra && hasFx('starfall') && Math.random() < 1 / 7) { mult *= 2.5; burst(e.x, e.y + 4, e.z, '#c8f4ff', 40, 9); burst(e.x, e.y + 1, e.z, '#ffffff', 24, 6); sfx('zap'); } e.seen = G.time; if (e.state !== 'fight') { e.state = 'fight'; ents.here.forEach(o => { if (o.type === 'mob' && o !== e && o.kind === e.kind && !o.dead && !o.d.passive && Math.hypot(o.x - e.x, o.z - e.z) < 5) o.state = 'fight'; }); }
   if (!hasFx('pierce') && Math.random() > clamp(.86 + (s.acc - e.d.lvl) * .012, .45, .98)) { floater(e, 'miss', 'miss'); return sfx('swing'); }
-  const crit = Math.random() * 100 < s.crit, v = Math.max(1, Math.round(s.dmg * mult * rr(.8, 1.2) * (crit ? 1.8 : 1))), real = Math.min(v, e.hp);
-  NET.hit(e, real); e.hp -= v; e.flash = .14; floater(e, v, crit ? 'crit' : 'hit'); burst(e.x, e.y + e.h * .6, e.z, e.kind === 'skeleton' || e.kind === 'king' ? '#e8e0c8' : e.kind === 'wight' ? '#8fe8ff' : e.kind === 'golem' ? '#d3ab6d' : e.kind === 'treant' ? '#6fae52' : '#e2584a', crit ? 14 : 7, 3); sfx(crit ? 'crit' : 'hit');
+  const crit = Math.random() * 100 < s.crit, hurtBy = myHurt(), v0 = strikeFoe(e, s.dmg * mult * rr(.8, 1.2) * (crit ? 1.8 : 1), hurtBy); if (v0 < 0) return; const v = Math.max(1, Math.round(v0)), real = Math.min(v, e.hp), fits = foeMult(e.kind, hurtBy);
+  NET.hit(e, real); e.hp -= v; e.flash = .14; floater(e, v, (crit ? 'crit' : 'hit') + (fits > 1 ? ' weak' : fits < 1 ? ' tough' : '')); burst(e.x, e.y + e.h * .6, e.z, e.kind === 'skeleton' || e.kind === 'king' ? '#e8e0c8' : e.kind === 'wight' ? '#8fe8ff' : e.kind === 'golem' ? '#d3ab6d' : e.kind === 'treant' ? '#6fae52' : '#e2584a', crit ? 14 : 7, 3); sfx(crit ? 'crit' : 'hit');
   const back = s.leech * 2 + real * ((hasFx('drain') ? .08 : 0) + (buffed('blood') ? .1 : 0)); if (back >= 1) heal(back); if (crit && !calm) cam.shake = Math.max(cam.shake, .18);
   train(real);
   if (e.hp <= 0) killMob(e); if (extra) return;
@@ -216,7 +216,7 @@ function killMob(e, theirs, by) {
   if (!e.minion || Math.random() < .3) { d.drops.forEach(([id, c, n = 1]) => Math.random() < c && dropLoot(e.x + rr(-1, 1), e.z + rr(-1, 1), { id, n: (n > 3 ? Math.ceil(n * rr(.5, 1)) : n) * (lucky ? 2 : 1) })); const lu = buffed('luck'); if (Math.random() < d.gear[0] * (lu ? 1.5 : 1)) dropLoot(e.x + rr(-1, 1), e.z + rr(-1, 1), { gear: randomGear(d.gear[1], (d.gear[2] || 0) + (lu ? .06 : 0)) }); } dropRare(e); if (!e.minion) { tally('kill:' + e.kind); tally('any'); if (PETS[e.kind]) petRoll(e.kind, PETIN(e.kind)); else logRoll(e.kind, 90); }
   const b = G.bounty; if (b && b.mob === e.kind && b.done < b.n) { b.done++; addSkill('bounty', 8 + d.lvl * 2.2); if (b.done === b.n) log('Contract finished! Go back to the bounty captain for your pay.', '#ffe08a'); }
   if (G.stage === 4 && e.kind === 'wolf' && G.kills.wolf >= 4) advance(5, 20); if (G.stage === 6 && e.kind === 'gulp') dropLoot(e.x, e.z + 1, { id: 'key', n: 1 });
-  if (d.calls) slams.forEach(s => { s.t = 99; }); if (e.kind === 'king') { slams.forEach(s => { s.t = 99; }); if (G.stage === 7 || G.stage === 8) { G.stage = 8; dropLoot(e.x, e.z + 1.5, { id: 'ember', n: 1 }); } } if (d.boss) banner(`${d.name} is defeated`, ''); changed();
+  if (FIGHTS[e.kind]) resetBoss(e); if (e.kind === 'king') { slams.forEach(s => { s.t = 99; }); if (G.stage === 7 || G.stage === 8) { G.stage = 8; dropLoot(e.x, e.z + 1.5, { id: 'ember', n: 1 }); } } if (d.boss) banner(`${d.name} is defeated`, ''); changed();
 }
 function hurtHero(v, from, how) {
   if (P.dead) return; const n = Math.max(1, Math.round(v * rr(.8, 1.15) * 48 / (48 + stats().def) * guardMult(how, from) * (praying('skin2') ? .84 : praying('skin1') ? .92 : 1) * (praying('dawn') ? .9 : 1) * (buffed('ward') ? .7 : buffed('stone') ? .8 : 1) * (hasFx('guard') ? .88 : 1)));
@@ -273,7 +273,7 @@ function nextTile(o, x, z) { // the next single tile on a path
 function heroTick() {
   P.cool = Math.max(0, P.cool - 1); { const j = P.job; if (j && j.t >= j.dur - .08) { if (!j.done) { j.done = true; j.fn(); } if (P.job === j) P.job = null; } }
   if (P.dead || P.vault) { queue.length = 0; return; } for (const f of queue.splice(0)) f(); if (P.dead || P.vault || G.paused) return;
-  const run = G.run && G.energy > 0, n = P.ride ? MOUNTS[P.ride].sp : run ? buffed('speed') ? 4 : 3 : 2, steps = [[P.x, P.z]], A = G.area; P.ran = run;
+  const run = G.run && G.energy > 0, n = P.held > G.time ? 0 : P.slowT > G.time ? 1 : P.ride ? MOUNTS[P.ride].sp : run ? buffed('speed') ? 4 : 3 : 2, steps = [[P.x, P.z]], A = G.area; P.ran = run;
   if (keysMove()) {
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     if (f || r) { P.goal = P.make = null; P.path = []; if (P.job?.act !== 'spin') P.job = null; const a = Math.atan2(-Math.sin(cam.yaw) * f + Math.cos(cam.yaw) * r, -Math.cos(cam.yaw) * f - Math.sin(cam.yaw) * r), dx = Math.abs(Math.sin(a)) > .38 ? Math.sign(Math.sin(a)) : 0, dz = Math.abs(Math.cos(a)) > .38 ? Math.sign(Math.cos(a)) : 0;
@@ -294,7 +294,7 @@ function heroGoal(n, steps) {
   }
   P.path = [];
   if (P.ride && (e.type === 'mob' || e.type === 'node' || g.verb === 'steal' || e.type === 'loot' && ents.here.some(o => o.state === 'fight'))) rideOff();
-  if (e.type === 'mob') { if (P.tool) dressHero(); if (P.cool <= 0) attack(e, s, reach(P.x, P.z)); }
+  if (e.type === 'mob') { if (P.tool) dressHero(); if (P.cool <= 0 && !(e.away > 0)) attack(e, s, reach(P.x, P.z)); }
   else if (e.type === 'node') gather(e);
   else if (e.type === 'peer' && g.verb === 'follow') {} else { P.goal = null; if (e.type === 'loot') { const ok = takeLoot(e); if (ok && g.verb === 'all') { const n = nearLoot(12); if (n) P.goal = { e: n, verb: 'all' }; } } else if (e.type === 'peer') NET.trade(e); else if (e.type === 'npc') openTalk(e); else if (e.type === 'folk') g.verb === 'steal' ? pickpocket(e) : openTalk(e); else if (g.verb === 'steal') robStall(e); else e.use(e); }
 }
@@ -402,7 +402,7 @@ function updateNode(e, dt) {
   if (!e.obj) return; e.obj.visible = !e.gone; if (e.nt === 'ore') { e.obj.visible = true; e.obj.scale.setScalar(lerp(e.obj.scale.x, e.gone ? .45 : 1.15, dt * 5)); }
   if (e.nt === 'fishspot') e.obj.children.forEach((c, i) => { const f = (G.time * .5 + i / 3) % 1; c.scale.setScalar(.3 + f * 1.6); c.material.opacity = (1 - f) * .8; });
 }
-function place3(e) { e.m.baseY = e.y; e.m.root.position.set(e.x, e.y, e.z); e.m.root.rotation.y = e.rot; }
+function place3(e) { const y = e.y + (e.lift || 0); e.m.baseY = y; e.m.root.position.set(e.x, y, e.z); e.m.root.rotation.y = e.rot; }
 
 // ---------- monsters, people and plants ----------
 let nearFight = null;
@@ -412,33 +412,33 @@ function updateMob(e, dt) {
     if (e.minion && e.dead > 2) { e.m.root.removeFromParent(); mobById.delete(e.mid); const i = e.area.ents.indexOf(e); if (i >= 0) e.area.ents.splice(i, 1); active = active.filter(o => o !== e); return; }
     if (e.dead > (d.boss ? 110 : e.area !== over ? 75 : 26) && dist > 9) { Object.assign(e, { dead: 0, mine: 0, grp: 1, max: d.hp, hp: d.hp, x: e.hx, z: e.hz, state: 'idle', path: [], act: -1, half: false }); e.m.root.visible = true; e.m.root.rotation.z = 0; } return; }
   if (dist > 48) { e.m.root.visible = false; return; } e.m.root.visible = true; scaleBoss(e, dt);
-  if (NET.puppet(e, dt)) { e.steps = null; return; } if (e.slow > 0) e.slow -= dt; const reach = (d.range || 1.5 + d.r) + .2;
+  const self = bossFrame(e, dt), S = styleOf(e); if (NET.puppet(e, dt)) { e.steps = null; return; } if (e.slow > 0) e.slow -= dt; const reach = (S.range || 1.5 + d.r) + .2;
   if (e.state === 'idle' && e.hp < e.max && G.time - (e.seen || 0) > 8) e.hp = Math.min(e.max, e.hp + e.max * dt * .25);
-  if (e.state === 'fight') { nearFight = e; e.slamT -= dt; if (d.calls && !e.half && e.hp < e.max / 2) { e.half = true; banner(d.calls[2], d.calls[3]); sfx('roar'); for (const s of [-1, 1].slice(0, d.calls[1])) { const m = addMob(d.calls[0], e.area, e.hx + s * 7, e.hz + 3, { minion: true, state: 'fight' }); burst(m.x, 1, m.z, '#7fdcff', 20, 4); } } }
-  const mv = glide(e, dt, 10), n = e.steps ? e.steps.length - 1 : 0;
-  if (e.act >= 0) { e.act += dt / (e.big ? 1.3 : .7); face(e, P.x, P.z, dt, 5); if (!e.big && !e.hitDone && e.act > .5) { e.hitDone = true; if (d.style !== 'melee') { sfx(d.style === 'magic' ? 'zap' : 'bow'); shoot(e, P, d.style === 'magic' ? d.bolt : null, d.boss, () => hurtHero(d.dmg, e, d.style), e.rot); } else if (dist < reach + 1.5) hurtHero(d.dmg, e, 'melee'); } if (e.act >= 1) e.act = -1; }
+  if (e.state === 'fight') { nearFight = e; e.slamT -= dt;  }
+  const mv = self ? !!e.leap : glide(e, dt, 10), n = e.steps ? e.steps.length - 1 : 0;
+  if (e.act >= 0) { e.act += dt / (e.big ? 1.3 : .7); face(e, P.x, P.z, dt, 5); if (!e.big && !e.hitDone && e.act > .5) { e.hitDone = true; if (S.style !== 'melee') { sfx(S.style === 'magic' ? 'zap' : 'bow'); shoot(e, P, S.style === 'magic' ? S.bolt : null, d.boss, () => hurtHero(d.dmg, e, S.style), e.rot); } else if (dist < reach + 1.5) hurtHero(d.dmg, e, 'melee'); } if (e.act >= 1) e.act = -1; }
   else if (e.state === 'fight' && !mv) face(e, P.x, P.z, dt, 8);
   e.y = e.area.y(e.x, e.z); e.move = lerp(e.move, mv ? n > 1 ? .95 : .6 : 0, Math.min(1, dt * 10)); place3(e);
   if (e.flash > 0) { e.flash -= dt; e.m.root.position.x += Math.sin(G.time * 90) * .06; }
   animate(e.m, { move: e.move, act: e.act, verb: 'attack', dead: 0, rate: n > 2 ? 1.3 : n > 1 ? 1 : .62 }, G.time, dt);
 }
 function mobTick(e, mobs) { // what a monster decides, once every tick
-  const d = e.d, A = e.area, [hx, hz] = endOf(P), dist = Math.hypot(hx - e.x, hz - e.z), reach = (d.range || 1.5 + d.r) + .2; if (dist > 48) return;
+  const d = e.d, A = e.area, [hx, hz] = endOf(P), dist = Math.hypot(hx - e.x, hz - e.z), S = styleOf(e), reach = (S.range || 1.5 + d.r) + .2; if (dist > 48 || e.leap || e.away > 0) return;
   const same = (a, b) => Math.floor(a[0]) === Math.floor(b[0]) && Math.floor(a[1]) === Math.floor(b[1]), taken = p => same(p, [hx, hz]) || mobs.some(o => o !== e && !o.dead && same(p, endOf(o)));
   const step = n => { const st = [[e.x, e.z]]; for (let i = 0; i < n; i++) { const p = nextTile(e, ...st[st.length - 1]); if (!p) break; if (taken(p)) { e.path = []; break; } st.push(p); } if (st.length > 1) e.steps = st; };
   if (e.state === 'idle') { e.wait -= TICK; if (e.wait <= 0 && !e.path.length) { e.wait = rr(3, 9); const a = rr(0, 6.3), r = rr(1, 4), x = e.hx + Math.sin(a) * r, z = e.hz + Math.cos(a) * r; if (A.free(x, z)) e.path = A.path(e.x, e.z, x, z, 1500, true); } step(1);
     if (!d.passive && !P.dead && dist < (d.boss ? 10 : 6.8) && (d.boss || d.lvl * 2 + 6 > combatLvl()) && A.clear(e.x, e.z, hx, hz)) { e.state = 'fight'; e.path = []; if (d.boss) sfx('roar'); } return; }
   if (e.state === 'back') { e.hp = Math.min(e.max, e.hp + e.max * TICK * .5); if (!e.path.length) { if (Math.hypot(e.x - e.hx, e.z - e.hz) < 1.5) { e.state = 'idle'; return; } e.path = A.path(e.x, e.z, e.hx, e.hz, 60000, true); if (!e.path.length) { e.x = e.hx; e.z = e.hz; } } step(3); return; }
-  if (P.dead || Math.hypot(e.x - e.hx, e.z - e.hz) > 22 || dist > 20) { e.state = 'back'; e.path = []; e.act = -1; return; }
+  if (P.dead || Math.hypot(e.x - e.hx, e.z - e.hz) > (d.boss ? 42 : 22) || dist > (d.boss ? 27 : 20)) { e.state = 'back'; e.path = []; e.act = -1; return; }
   e.cool = Math.max(0, (e.cool || 0) - 1); if (e.act >= 0) return;
-  if (d.slam && e.slamT <= 0 && dist < 9) { const k = e.half ? .75 : 1; e.slamT = d.slam[0] * k + 1.2; slam(hx, hz, d.slam[1], 2.4, d.slam[2], e); NET.slam(e, hx, hz, d.slam[1], 2.4, d.slam[2]); if (e.half) for (let i = 0; i < 2; i++) slam(hx + rr(-5, 5), hz + rr(-5, 5), d.slam[1] * .8, 3, d.slam[2], e); e.act = 0; e.big = true; e.cool = Math.max(e.cool, 3); sfx('roar'); return; }
+  if (FIGHTS[e.kind]) { if (bossThink(e, dist, hx, hz)) return; } else if (d.slam && e.slamT <= 0 && dist < 9) { const k = e.half ? .75 : 1; e.slamT = d.slam[0] * k + 1.2; slam(hx, hz, d.slam[1], 2.4, d.slam[2], e); NET.slam(e, hx, hz, d.slam[1], 2.4, d.slam[2]); if (e.half) for (let i = 0; i < 2; i++) slam(hx + rr(-5, 5), hz + rr(-5, 5), d.slam[1] * .8, 3, d.slam[2], e); e.act = 0; e.big = true; e.cool = Math.max(e.cool, 3); sfx('roar'); return; }
   const over1 = dist < .8 || mobs.some(o => o !== e && !o.dead && same([e.x, e.z], endOf(o))); if (over1) { const o = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [Math.floor(e.x) + .5 + a, Math.floor(e.z) + .5 + b]).filter(p => A.free(...p) && !taken(p)); if (o.length) { e.steps = [[e.x, e.z], pick(o)]; return; } }
-  if (dist <= reach && (d.style === 'melee' ? A.sees(e.x, e.z, hx, hz, 0) : dist < 2.5 || A.clear(e.x, e.z, hx, hz))) { e.path = []; if (e.cool <= 0) { e.act = 0; e.big = false; e.hitDone = false; e.cool = d.ticks; } return; }
+  if (dist <= reach && (S.style === 'melee' ? A.sees(e.x, e.z, hx, hz, 0) : dist < 2.5 || A.clear(e.x, e.z, hx, hz))) { e.path = []; if (e.cool <= 0) { e.act = 0; e.big = false; e.hitDone = false; e.cool = d.ticks; } return; }
   const around = ([x, z]) => { const cx = Math.floor(x) + .5, cz = Math.floor(z) + .5, now = Math.hypot(cx - hx, cz - hz); let best = null, bd = now - .05; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { if (!i && !j) continue; const p = [cx + i, cz + j], q = Math.hypot(p[0] - hx, p[1] - hz); if (q < bd && A.free(...p) && (!i || !j || (A.free(cx + i, cz) && A.free(cx, cz + j))) && !taken(p)) { bd = q; best = p; } } return best; }; // step round another monster instead of queueing behind it
   if (e.slow > 0 && G.tickN % 2) return; { const at = A.cell(hx, hz); if (!e.path.length || e.at !== at) { e.path = A.path(e.x, e.z, hx, hz, 2500, true); e.at = at; } } const st = [[e.x, e.z]]; for (let i = 0; i < d.tiles; i++) { const l = st[st.length - 1]; let p = nextTile(e, ...l); if (!p) break; if (taken(p)) { e.path = []; p = same(p, [hx, hz]) ? null : around(l); if (!p) break; } st.push(p); if (Math.hypot(p[0] - hx, p[1] - hz) <= reach - .3) break; } if (st.length > 1) e.steps = st;
 }
 function updateNpc(e, dt) { const d = Math.hypot(P.x - e.x, P.z - e.z); if (e.rot0 === undefined) e.rot0 = e.rot; if (d < 5) face(e, P.x, P.z, dt, 4); else e.rot += Math.atan2(Math.sin(e.rot0 - e.rot), Math.cos(e.rot0 - e.rot)) * dt * 2; place3(e); const work = e.id === 'bram' && d > 5; animate(e.m, { move: 0, act: work ? (G.time * .9) % 1.6 < 1 ? (G.time * .9) % 1.6 : -1 : -1, verb: 'chop' }, G.time + e.x, dt); }
-function travel(area, x, z) { G.area = area; over.root.visible = area === over; barrow.root.visible = area === barrow; hollow.root.visible = area === hollow; if (area !== over) rideOff(); Object.assign(P, { x, z, y: area.y(x, z), path: [], goal: null, job: null, steps: null, make: null }); cam.x = x; cam.z = z; cam.y = P.y; lampPool.forEach(l => { l.src = null; l.intensity = 0; }); slams.splice(0).forEach(s => scene.remove(s.a, s.b)); blendMood(1); actT = 0; drawMap(); changed(); }
+function travel(area, x, z) { G.area = area; over.root.visible = area === over; barrow.root.visible = area === barrow; hollow.root.visible = area === hollow; if (area !== over) rideOff(); Object.assign(P, { x, z, y: area.y(x, z), path: [], goal: null, job: null, steps: null, make: null }); cam.x = x; cam.z = z; cam.y = P.y; lampPool.forEach(l => { l.src = null; l.intensity = 0; }); slams.splice(0).forEach(s => scene.remove(s.a, s.b)); clearZones(); P.held = P.slowT = 0; blendMood(1); actT = 0; drawMap(); changed(); }
 function lightLamp() {
   take('ember', 1); G.stage = 10; addSkill('fire', 1500); cam.cine = 6; lampTower.flame.visible = true; sfx('lamp'); banner('The Lamp of Wickmere is lit', 'Morning comes back to the hills');
   for (let i = 0; i < 6; i++) setTimeout(() => burst(0, groundY(0, 18) + 7, 18, pick(['#ffd45a', '#ff9a2e', '#fff3c4']), 40, 8), i * 450); changed(); save();
@@ -478,7 +478,7 @@ function updateCamera(dt) {
 function tick(dt) {
   if (G.hold && G.started) return;
   G.time += dt; if (G.started && !G.paused) G.playtime += dt; const go = !G.paused || !G.started;
-  if (go) { nearFight = null; refresh(dt); if (G.started) runTicks(dt); tickMarket(dt); for (const e of [...ents.here]) e.type === 'mob' ? G.started && updateMob(e, dt) : e.type === 'node' ? updateNode(e, dt) : e.type === 'npc' ? updateNpc(e, dt) : e.type === 'folk' ? updateFolk(e, dt) : e.type === 'peer' ? NET.move(e, dt) : e.chest && (e.obj.lid.rotation.x = lerp(e.obj.lid.rotation.x, G.flags[e.id] ? -1.9 : 0, dt * 6)); updateHero(dt); updateSlams(dt); updateLoot(dt); updateShots(dt); updateWorld(dt);
+  if (go) { nearFight = null; refresh(dt); if (G.started) runTicks(dt); tickMarket(dt); for (const e of [...ents.here]) e.type === 'mob' ? G.started && updateMob(e, dt) : e.type === 'node' ? updateNode(e, dt) : e.type === 'npc' ? updateNpc(e, dt) : e.type === 'folk' ? updateFolk(e, dt) : e.type === 'peer' ? NET.move(e, dt) : e.chest && (e.obj.lid.rotation.x = lerp(e.obj.lid.rotation.x, G.flags[e.id] ? -1.9 : 0, dt * 6)); updateHero(dt); updateSlams(dt); updateZones(dt); updateLoot(dt); updateShots(dt); updateWorld(dt);
     if (G.stage === 6 && count('key')) { advance(7, 60); log('You have the barrow key. The door is far to the north.', '#ffe08a'); }
     if (G.stage === 7 && nearFight?.kind === 'king') { G.stage = 8; changed(); }
     if ((G.stage === 8 || G.stage === 7) && count('ember')) advance(9, 80); }

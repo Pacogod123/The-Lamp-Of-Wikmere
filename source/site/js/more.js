@@ -25,11 +25,11 @@ const lookOf = g => g ? g.q ? 'q_' + g.q : g.tier : null; // which colours to dr
 
 // ---------- how the new gear looks ----------
 Object.assign(GEAR, {
-  dagger: t => mesh([box(.045, .2, .045, '#5b3a28', 0, 0), ball(.05, '#c9a24a', 0, -.12), box(.2, .05, .07, '#c9a24a', 0, .11), box(.09, .36, .03, METAL[t], 0, .31), [place(new THREE.ConeGeometry(.064, .2, 4), 0, .59, 0, 0, Math.PI / 4, 0, 1, 1, .4), METAL[t]]]),
+  dagger: t => mesh([box(.045, .2, .045, '#5b3a28', 0, 0), ball(.05, '#c9a24a', 0, -.12), box(.2, .05, .07, '#c9a24a', 0, .11), box(.09, .36, .03, METAL[t], 0, .31), [place(bladeTip(.0637, .2, .333), 0, .59), METAL[t]]]),
   crossbow: t => mesh([box(.09, .95, .1, '#6b4630', 0, .18), box(.95, .07, .07, METAL[t], 0, .58), box(.07, .16, .07, METAL[t], .46, .52, 0, 0, 0, .4), box(.07, .16, .07, METAL[t], -.46, .52, 0, 0, 0, -.4), cyl(.007, .007, .9, 3, '#f3efe2', 0, .42, .04, 0, 0, 1.57), cyl(.016, .016, .6, 4, '#d8b67a', 0, .45, .07), box(.05, .14, .05, '#3a2a22', 0, .02, -.09)]),
   wand: t => group(mesh([cyl(.018, .03, .62, 6, '#5a3d2c', 0, .16), cyl(.035, .035, .05, 6, METAL[t], 0, .46), cyl(.034, .034, .05, 6, METAL[t], 0, -.1)]), mesh([gem(.09, METAL[t], 0, .57)], true))
 });
-{ const old = GEAR.spear; GEAR.spear = t => t ? mesh([cyl(.028, .028, 1.8, 5, '#7a5a3a', 0, .2), cyl(.045, .045, .08, 6, '#c9a24a', 0, 1.06), [place(new THREE.ConeGeometry(.095, .42, 4), 0, 1.29, 0, 0, Math.PI / 4, 0, 1, 1, .45), METAL[t]], box(.26, .05, .04, METAL[t], 0, 1.08)]) : old(); }
+{ const old = GEAR.spear; GEAR.spear = t => t ? mesh([cyl(.028, .028, 1.8, 5, '#7a5a3a', 0, .2), cyl(.045, .045, .08, 6, '#c9a24a', 0, 1.06), [place(bladeTip(.105, .42, .4), 0, 1.29), METAL[t]], box(.26, .05, .04, METAL[t], 0, 1.08)]) : old(); }
 function bootParts(g) { // one boot, measured from the knee
   const t = lookOf(g), k = g.kind, c = k === 'slippers' ? CLOTH[t] : k === 'treads' ? HIDE[t] : t === 'rusty' ? '#7a5638' : METAL[t], d = k === 'slippers' ? '#e8d9a8' : k === 'treads' ? '#3a2a22' : t === 'rusty' ? '#5b3a28' : '#5f6d78';
   return k === 'slippers' ? [box(.175, .1, .3, c, 0, -.385, .06), ball(.05, d, 0, -.35, .21), cyl(.112, .112, .06, 7, d, 0, -.3)] : [box(.18, .13, .31, c, 0, -.375, .06), box(.19, .04, .33, d, 0, -.425, .06), cyl(.122, .112, .22, 7, c, 0, -.25), cyl(.13, .13, .045, 7, d, 0, -.15), ...(k === 'boots' ? [box(.19, .06, .1, d, 0, -.33, .17)] : [])];
