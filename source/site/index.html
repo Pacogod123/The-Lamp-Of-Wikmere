@@ -30,7 +30,7 @@
 <div id="hud" hidden>
   <section id="me">
     <span id="faceBox"><img id="face" alt=""><b id="lvl">1</b></span>
-    <div><i class="bar hp"><u id="hp"></u><span id="hpT"></span></i><i class="bar xp fa"><u id="faith"></u><span id="faithT"></span></i><button id="enB" class="bar xp en" aria-label="Run or walk, key R"><u id="en"></u><span id="enT"></span></button><p><img id="coinI" alt="Coins"><span id="coins">0</span><span id="prays"></span></p><div id="buffs"></div></div>
+    <div><i class="bar hp"><u id="hp"></u><span id="hpT"></span></i><i class="bar xp fa"><u id="faith"></u><span id="faithT"></span></i><button id="enB" class="bar xp en" aria-label="Run or walk, key R"><u id="en"></u><span id="enT"></span></button><p><img id="coinI" alt="Coins"><span id="coins">0</span><span id="prays"></span></p><div id="buffs"></div><div id="party" hidden></div></div>
   </section>
   <aside><div id="minibox"><canvas id="mini" width="320" height="320" aria-label="Mini map. Click to walk there, scroll to zoom."></canvas><button id="compass" aria-label="Compass. Click to face north."><svg id="rose" viewBox="-20 -20 40 40"><path d="M0-9 7 2H-7z" fill="#ff5a48"/><path d="M0 15 5.5 2h-11z" fill="#efe6d8"/><circle cy="2" r="2.2" fill="#35233f"/><text y="-10.5" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">N</text></svg></button><button id="miIn" aria-label="Zoom the mini map in">+</button><button id="miOut" aria-label="Zoom the mini map out">-</button></div><div id="quest"></div></aside>
   <div id="boss" hidden><b></b><i><u></u></i></div>
@@ -43,9 +43,10 @@
     <button id="sk4" class="sk" aria-label="Drink or eat, key 4"><img id="potI" alt=""><em id="potN">0</em><kbd>4</kbd></button>
     <button id="sk5" class="sk" aria-label="Prayers on or off, key 5"><svg viewBox="0 0 40 40"><path d="M20 5l4 11 11 4-11 4-4 11-4-11-11-4 11-4z" fill="#fff0b0"/><path d="M20 13l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#d9a441"/></svg><kbd>5</kbd></button>
     <span></span>
-    <button data-open="bag">Bag</button><button data-open="combat">Combat</button><button data-open="prayer">Prayer</button><button data-open="skills">Skills</button><button data-open="journal">Quests</button><button data-open="map">Map</button><button data-open="menu">Menu</button>
+    <button data-open="bag">Bag</button><button data-open="combat">Combat</button><button data-open="prayer">Prayer</button><button data-open="skills">Skills</button><button data-open="journal">Quests</button><button data-open="tasks" id="taskB">Tasks</button><button data-open="pets">Pets</button><button data-open="map">Map</button><button data-open="menu">Menu</button>
   </nav>
   <section id="tut" hidden aria-live="polite"><header><b id="tutT"></b><small id="tutN"></small></header><p id="tutD"></p><div class="row"><button id="tutX">Next</button><button id="tutS">Skip tutorial</button></div></section>
+  <div id="pinv" role="status" hidden><span id="pinvT"></span><button id="pinvY" class="big">Join</button><button id="pinvN">No thanks</button></div>
   <div id="tip" hidden></div>
 </div>
 <div id="banner" role="status"><b id="banT"></b><span id="banS"></span></div>
@@ -70,6 +71,8 @@
 <script src="js/net.js"></script>
 <script src="js/map.js"></script>
 <script src="js/quests.js"></script>
+<script src="js/hollow.js"></script>
+<script src="js/social.js"></script>
 <script src="js/notice.js"></script>
 <script src="js/online.js"></script>
 <script src="js/ui.js"></script>
