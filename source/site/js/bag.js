@@ -2,7 +2,7 @@
 let bagOpen = false, bagAuto = false, bagPin = false, uiDown = false, opened = null, dragI = null, noClick = false;
 const pref = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('wickmere-' + k)); localStorage.setItem('wickmere-' + k, JSON.stringify(v)); } catch { } return null; };
 const WITHBAG = { bank: ['Click to store', 'Click to put it in the bank'], shop: ['Click to sell', 'Click to sell'], market: ['Click to see its price', 'Click to see what it sells for'], trade: ['Click to offer', 'Click to offer it'] };
-const STATIONS = ['bank', 'shop', 'market', 'plot', 'build', 'ways']; // these close when you walk away from them
+const STATIONS = ['game', 'prize', 'bank', 'shop', 'market', 'plot', 'build', 'ways']; // these close when you walk away from them
 const DOLL = ['amulet', 'helm', 'ring', 'weapon', 'armour', 'shield', '', 'legs', 'boots'], GHOST = { weapon: 'sword', helm: 'helm', armour: 'armour', legs: 'legs', boots: 'boots', shield: 'shield', amulet: 'amulet', ring: 'ring' };
 const nameOf = s => s.gear ? s.gear.name : ITEMS[s.id].name;
 
@@ -32,9 +32,10 @@ function panelBag(id) { // called whenever a window opens or closes
   if (WITHBAG[id]) { if (!bagOpen) showBag(true, true); else drawBag(); } else if (bagAuto && !bagPin) showBag(false); else if (bagOpen) drawBag();
 }
 function clickOut() { // a click on the world closes whatever is open. Only a pinned bag stays
-  let did = false; if (!$('talk').hidden) { runTalk(null, null); did = true; } if (openPanel) { show(null); did = true; } if (bagOpen && !bagPin) { showBag(false); did = true; } if (did) hideTip(); return did;
+  if (gameBusy()) return true; let did = false; if (!$('talk').hidden) { runTalk(null, null); did = true; } if (openPanel) { show(null); did = true; } if (bagOpen && !bagPin) { showBag(false); did = true; } if (did) hideTip(); return did;
 }
-function uiTick() {
+function uiTick(dt) {
+  playTick(dt);
   if (opened && (P.dead || opened[2] !== G.area || Math.hypot(P.x - opened[0], P.z - opened[1]) > 5)) { opened = null; if (!$('talk').hidden) runTalk(null, null); if (STATIONS.includes(openPanel)) show(null); }
   if (openPanel === 'combat') for (const b of document.querySelectorAll('[data-sk]')) { const c = G.cd[b.dataset.sk] || 0, t = c > 0 ? `Ready in ${Math.ceil(c)}` : `Key ${b.dataset.sk}`, e = b.lastElementChild; if (e.textContent !== t) e.textContent = t; }
   if (tipOn && !tipOn.isConnected) { const e = document.elementFromPoint(tipAt[0], tipAt[1])?.closest('button'); e && !dragI ? tipShow(e) : hideTip(); }

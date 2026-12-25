@@ -192,7 +192,7 @@ function animate(m, a, t, dt) {
 
 // ---------- buildings and props ----------
 function house(w, d, wall, roof, o = {}) {
-  const h = 2.6, p = [box(w + .3, .5, d + .3, '#7b7670', 0, .2), box(w, h, d, wall, 0, .4 + h / 2), prism(w + .02, 2, d - .02, wall, 0, h + .4)];
+  const h = o.h || 2.6, p = [box(w + .3, .5, d + .3, '#7b7670', 0, .2), box(w, h, d, wall, 0, .4 + h / 2), prism(w + .02, 2, d - .02, wall, 0, h + .4)];
   const beam = '#5a3d2c', s = Math.atan2(2.1, w / 2 + .1), L = Math.hypot(2.2, w / 2 + .5);
   for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) p.push(box(.24, h, .24, beam, x, .4 + h / 2, z));
   for (const z of [-d / 2, d / 2]) p.push(box(w, .2, .22, beam, 0, h + .4, z), box(w, .14, .18, beam, 0, 1.35, z), box(.16, 1.7, .18, beam, 0, h + 1.2, z));
@@ -202,6 +202,7 @@ function house(w, d, wall, roof, o = {}) {
   const g = [], win = (x, z, y = 1.75) => { p.push(box(.95, .95, .1, beam, x, y, z)); g.push(box(.72, .72, .14, '#ffd27a', x, y, z)); p.push(box(.06, .72, .2, beam, x, y, z), box(.72, .06, .2, beam, x, y, z)); };
   const dx = o.door || 0;
   if (dx - 1.6 > -w / 2 + .3) win(dx - 1.7, d / 2 + .02); if (dx + 1.6 < w / 2 - .3) win(dx + 1.7, d / 2 + .02);
+  if (h > 4) { p.push(box(w + .1, .2, d + .1, beam, 0, 2.85)); for (const x of [-w * .28, w * .28]) win(x, d / 2 + .02, 3.9); }
   win(0, d / 2 - .03, h + 1.15); win(-1, -d / 2);
   return group(mesh(p), mesh(g, true, 0));
 }
