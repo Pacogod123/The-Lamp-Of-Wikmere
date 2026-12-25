@@ -56,14 +56,20 @@ class Area {
 }
 
 // ---------- overworld ----------
-const R = 300, WATER = -.62, N = 2 * R + 1;
+const R = 300, EAST = 500, MW = R + EAST, WATER = -.62, N = MW + 1, NZ = 2 * R + 1; // the map runs from x -300 to 500 and z -300 to 300
+// the six eastern islands: middle, size, dock and landing camp
+const ISL = [
+  { k: 'honey', n: 'Honeywind Isle', x: 322, z: -150, q: 42, dock: [283, -150], hub: [301, -150], boss: [342, -164] }, { k: 'glow', n: 'Glowcap Isle', x: 334, z: -20, q: 46, dock: [291, -20], hub: [338, -20], boss: [364, -40], town: 1 },
+  { k: 'drown', n: 'The Drowned Court', x: 330, z: 128, q: 42, dock: [291, 128], hub: [308, 128], boss: [350, 138] }, { k: 'fossil', n: 'Fossil Isle', x: 436, z: 86, q: 46, dock: [393, 86], hub: [410, 86], boss: [460, 98] },
+  { k: 'scorch', n: 'Mount Scorch', x: 434, z: -160, q: 48, dock: [389, -160], hub: [405, -160], boss: [442, -160] }, { k: 'star', n: 'Starfall Isle', x: 440, z: -32, q: 42, dock: [401, -32], hub: [417, -32], boss: [448, -32] }];
+const PLOTS = [[4.5, 46], [7.5, 46], [4.5, 49], [7.5, 49], [-100, 116], [-97, 116], [-94, 116], [-100, 119.4], [-97, 119.4], [-94, 119.4]]; // farm plots: kept flat and free of grass
 const TOWNS = [{ n: 'Wickmere', x: 0, z: 20, r: 22 }, { n: 'Saltmarket', x: 122, z: 24, r: 22 }, { n: 'Hoarfell', x: 15, z: -140, r: 16 }, { n: 'Sunscar camp', x: 118, z: 132, r: 13 }, { n: 'Barleyholt', x: -110, z: 112, r: 17 },
   { n: 'Petalbrook', x: -20, z: 232, r: 19, wall: '#f4e6e0', roof: '#c9708a', roof2: '#d9839c' }, { n: 'Thornwick', x: -226, z: 222, r: 19, wall: '#b8ac98', roof: '#4f4668', roof2: '#5c5278' }, { n: 'Silverbough', x: -236, z: 6, r: 19, wall: '#dfe6d2', roof: '#3f7a62', roof2: '#4c8a70' },
-  { n: 'Redrock', x: 142, z: 238, r: 19, wall: '#d99a6a', roof: '#8a4630', roof2: '#9a543c' }, { n: 'Glimmerhold', x: 52, z: -236, r: 19, wall: '#a9b4c9', roof: '#4a5f9a', roof2: '#5a70ae' }, { n: 'Port Coral', x: 228, z: 52, r: 19, wall: '#f6ecd2', roof: '#e0884a', roof2: '#eb9a5e' }];
-const NEWT = TOWNS.filter(t => t.wall), ISLES = [[232, 56, 47], [236, -96, 38]];
-const PONDS = [[36, 44, 9], [52, -8, 6], [60, 6, 5], [45, 12, 4.5], [61, -20, 5], [-28, -132, 12], [134, 118, 7], [-78, 132, 9], [-108, 22, 8], [18, 262, 9], [-64, 214, 7], [-262, 60, 10], [-200, -30, 8], [-190, 262, 9], [96, -262, 11], [10, -206, 8], [246, 84, 6]];
-const PATHS = [[[0, 38], [0, 2], [0, -20], [18, -38], [30, -46]], [[0, 2], [-30, 6], [-50, 8], [-85, 12], [-125, 0], [-142, -60], [-148, -118]], [[0, 2], [28, 0], [50, 2]], [[0, -20], [-20, -36], [-36, -44], [-20, -80], [2, -115], [15, -132]], [[0, 34], [14, 38], [25, 41]], [[28, 0], [33, 24], [60, 27], [96, 24], [142, 24]], [[0, 38], [-4, 70], [-40, 95], [-96, 108], [-114, 112]], [[-4, 70], [40, 88], [82, 108], [118, 130]], [[122, 24], [124, 60], [120, 100], [118, 130]], [[-114, 112], [-120, 60], [-125, 0]], [[-4, 70], [-14, 130], [-26, 180], [-20, 226]], [[-114, 112], [-150, 160], [-200, 200], [-222, 218]], [[-20, 232], [-100, 238], [-170, 232], [-222, 222]], [[-125, 0], [-170, -4], [-232, 6]], [[-236, 6], [-240, 90], [-226, 216]], [[118, 132], [126, 180], [140, 232]], [[-20, 232], [60, 230], [136, 238]], [[15, -140], [30, -180], [50, -230]], [[212, 52], [246, 52]], [[228, 52], [232, 88]]];
-const CLEAR = [[0, 21, 27], [32, -50, 13], [-24, -14, 8], [12, -5, 9], [-44, 60, 17], [122, 24, 25], [15, -140, 17], [118, 132, 15], [-110, 112, 20], [-39, -47, 14], [-150, -150, 15], [150, 160, 12], [-125, -6, 7], [8, 47, 8], ...NEWT.map(t => [t.x, t.z, 21]), [236, -96, 13], [-262, 150, 12], [258, 78, 10]];
+  { n: 'Redrock', x: 142, z: 238, r: 19, wall: '#d99a6a', roof: '#8a4630', roof2: '#9a543c' }, { n: 'Glimmerhold', x: 52, z: -236, r: 19, wall: '#a9b4c9', roof: '#4a5f9a', roof2: '#5a70ae' }, { n: 'Port Coral', x: 228, z: 52, r: 19, wall: '#f6ecd2', roof: '#e0884a', roof2: '#eb9a5e' }, { n: 'Sporehollow', x: 338, z: -20, r: 19, wall: '#d8ccd8', roof: '#6a4fae', roof2: '#7d60c4' }];
+const NEWT = TOWNS.filter(t => t.wall), ISLES = [[232, 56, 47], [236, -96, 38], ...ISL.map(i => [i.x, i.z, i.q])];
+const PONDS = [[36, 44, 9], [52, -8, 6], [60, 6, 5], [45, 12, 4.5], [61, -20, 5], [-28, -132, 12], [134, 118, 7], [-78, 132, 9], [-108, 22, 8], [18, 262, 9], [-64, 214, 7], [-262, 60, 10], [-200, -30, 8], [-190, 262, 9], [96, -262, 11], [10, -206, 8], [246, 84, 6], [334, 112, 6], [324, 148, 6], [352, 122, 5], [330, -128, 6]];
+const PATHS = [[[0, 38], [0, 2], [0, -20], [18, -38], [30, -46]], [[0, 2], [-30, 6], [-50, 8], [-85, 12], [-125, 0], [-142, -60], [-148, -118]], [[0, 2], [28, 0], [50, 2]], [[0, -20], [-20, -36], [-36, -44], [-20, -80], [2, -115], [15, -132]], [[0, 34], [14, 38], [25, 41]], [[28, 0], [33, 24], [60, 27], [96, 24], [142, 24]], [[0, 38], [-4, 70], [-40, 95], [-96, 108], [-114, 112]], [[-4, 70], [40, 88], [82, 108], [118, 130]], [[122, 24], [124, 60], [120, 100], [118, 130]], [[-114, 112], [-120, 60], [-125, 0]], [[-4, 70], [-14, 130], [-26, 180], [-20, 226]], [[-114, 112], [-150, 160], [-200, 200], [-222, 218]], [[-20, 232], [-100, 238], [-170, 232], [-222, 222]], [[-125, 0], [-170, -4], [-232, 6]], [[-236, 6], [-240, 90], [-226, 216]], [[118, 132], [126, 180], [140, 232]], [[-20, 232], [60, 230], [136, 238]], [[15, -140], [30, -180], [50, -230]], [[212, 52], [246, 52]], [[228, 52], [232, 88]], ...ISL.map(i => [[i.dock[0] - 4, i.dock[1]], i.hub, i.boss])];
+const CLEAR = [[0, 21, 27], [32, -50, 13], [-24, -14, 8], [12, -5, 9], [-44, 60, 17], [122, 24, 25], [15, -140, 17], [118, 132, 15], [-110, 112, 20], [-39, -47, 14], [-150, -150, 15], [150, 160, 12], [-125, -6, 7], [8, 47, 8], ...NEWT.map(t => [t.x, t.z, 21]), [236, -96, 13], [-262, 150, 12], [258, 78, 10], ...ISL.flatMap(i => [[...i.hub, 9], [...i.boss, 11]])];
 const segDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
 const pathDist = (x, z) => { let m = 99; for (const p of PATHS) for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i]; if (x < Math.min(a[0], b[0]) - 9 || x > Math.max(a[0], b[0]) + 9 || z < Math.min(a[1], b[1]) - 9 || z > Math.max(a[1], b[1]) + 9) continue; m = Math.min(m, segDist(x, z, a, b)); } return m > 9 ? 9 : m + vnoise(x * .5, z * .5) * 1.2 - .6; };
 const wob = (x, z) => (fbm(x * .05 + 40, z * .05) - .5) * 34;
@@ -79,35 +85,47 @@ const LAND = { // how strongly each region owns a spot, 0 to 1
   cherry: (x, z) => z < 150 ? 0 : smooth(166, 190, z + wob(x, z) * .5) * smooth(-146, -122, x + wob(z, x) * .4) * smooth(76, 54, x),
   canyon: (x, z) => z < 160 || x < 40 ? 0 : smooth(178, 200, z + wob(x, z) * .5) * smooth(54, 76, x),
   crystal: (x, z) => z > -160 ? 0 : smooth(-174, -198, z + wob(x, z) * .5) * smooth(-84, -58, x + wob(z, x) * .4),
+  ...Object.fromEntries(ISL.map(i => [i.k, (x, z) => x < 270 ? 0 : smooth(i.q + 9, i.q - 2, Math.hypot(x - i.x, z - i.z))])),
   jungle: (x, z) => x < 175 ? 0 : smooth(54, 42, Math.hypot(x - 232, z - 56)), storm: (x, z) => x < 175 ? 0 : smooth(46, 34, Math.hypot(x - 236, z + 96))
 };
+for (const k in LAND) if (!ISL.some(i => i.k === k)) { const f = LAND[k]; LAND[k] = (x, z) => x > 276 ? 0 : f(x, z); } // the mainland's weather stays on the mainland
 // what each land is called, its colour, light, and which trees grow there (tree number, weight) and how thickly
 const REG = {
+  honey: { n: 'Honeywind Isle', col: '#c9c44a', mood: 'honeyed', trees: [[12, 5], [1, 2]], thick: .1 }, glow: { n: 'Glowcap Isle', col: '#6a5aa8', mood: 'glowy', trees: [[13, 1]], thick: .16 }, drown: { n: 'The Drowned Court', col: '#5f8a80', mood: 'drowned', trees: [[7, 3], [3, 1]], thick: .05 },
+  fossil: { n: 'Fossil Isle', col: '#a8a05a', mood: 'primal', trees: [[14, 4], [3, 1]], thick: .13 }, scorch: { n: 'Mount Scorch', col: '#5a3a38', mood: 'scorched', trees: [[5, 1]], thick: .05 }, star: { n: 'Starfall Isle', col: '#4a4580', mood: 'starry', trees: [[11, 1]], thick: .05 },
   jungle: { n: 'Palmreach Isle', col: '#5fa84a', mood: 'isle', trees: [[9, 5], [3, 3]], thick: .3 }, storm: { n: 'Stormwatch Isle', col: '#5d6b78', mood: 'stormy', trees: [[10, 1]], thick: .05 }, crystal: { n: 'Crystal Reach', col: '#b9cdea', mood: 'glitter', trees: [[11, 3], [4, 1]], thick: .1 }, canyon: { n: 'Redrock Canyon', col: '#c9744a', mood: 'canyon', trees: [[10, 1]], thick: .05 },
   elder: { n: 'Elderwood', col: '#3f7a5a', mood: 'elder', trees: [[8, 3], [0, 1]], thick: .26 }, moor: { n: 'Thornmoor', col: '#8d7a94', mood: 'moor', trees: [[10, 2], [2, 1]], thick: .05 }, cherry: { n: 'Cherrydown', col: '#a9c46a', mood: 'cherry', trees: [[6, 4], [1, 1]], thick: .12 },
   ash: { n: 'The Cinderlands', col: '#4f444b', mood: 'ashen', trees: [[5, 1]], thick: .1 }, snow: { n: 'Frostpeak', col: '#eef4f8', mood: 'snowy', trees: [[4, 1]], thick: .2 }, desert: { n: 'Sunscar Desert', col: '#e2bf80', mood: 'sands', trees: [[3, 1]], thick: .055 },
   marsh: { n: 'Mirefen Marsh', col: '#6d7a45', trees: [[7, 4], [1, 1]], thick: .035 }, wood: { n: 'Gloamwood', col: '#4d7f4c', trees: [[0, 6], [1, 4]], thick: .5 }, coast: { n: 'Salt Coast', col: '#8fb657', trees: [[1, 5], [2, 3], [3, 1]], thick: .06 }, field: { n: 'Goldfields', col: '#a9b254', trees: [[1, 7], [2, 2]], thick: .04 }, vale: { n: 'Wickmere Vale', col: '#7aa552', trees: [[1, 14], [2, 3], [0, 3]], thick: .075 }
 };
-const landAt = (x, z) => { for (const k of ['jungle', 'storm', 'crystal', 'canyon', 'elder', 'moor', 'cherry', 'ash', 'snow', 'desert']) if (LAND[k](x, z) > .5) return k; return x > 86 ? 'coast' : LAND.marsh(x, z) > .5 ? 'marsh' : LAND.wood(x, z) > .5 ? 'wood' : LAND.field(x, z) > .5 ? 'field' : 'vale'; };
+const landAt = (x, z) => { if (x > 270) for (const i of ISL) if (LAND[i.k](x, z) > .5) return i.k; for (const k of ['jungle', 'storm', 'crystal', 'canyon', 'elder', 'moor', 'cherry', 'ash', 'snow', 'desert']) if (LAND[k](x, z) > .5) return k; return x > 86 ? 'coast' : LAND.marsh(x, z) > .5 ? 'marsh' : LAND.wood(x, z) > .5 ? 'wood' : LAND.field(x, z) > .5 ? 'field' : 'vale'; };
 const regionAt = (x, z) => REG[landAt(x, z)].n;
 const sea = (x, z) => smooth(146, 160, x - 30 * smooth(82, 108, z) - 48 * smooth(172, 214, z) + (fbm(z * .04, x * .04) - .5) * 16) * (x < 170 ? 1 : Math.min(...ISLES.map(([a, b, q]) => { const d = Math.hypot(x - a, z - b) + (fbm(x * .06, z * .06) - .5) * 14; return smooth(q - 7, q + 5, d); })));
 const edge = (x, z) => Math.max(smooth(276, 294, Math.max(-x, Math.abs(z)) + (fbm(x * .08, z * .08) - .5) * 14) * (1 - sea(x, z)));
-const HGT = new Float32Array(N * N), PD = new Float32Array(N * N);
-for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+function isleHeight(i, x, z) { // the shape of each eastern island
+  const f = (s, o = 0) => fbm(x * s + o, z * s), d = Math.hypot(x - i.boss[0], z - i.boss[1]); let h = 0;
+  if (i.k === 'honey') h = f(.04) * 5 - 1; if (i.k === 'glow') h = f(.05, 5) * 6 - 1.4; if (i.k === 'drown') h = f(.06, 2) * 2.4 - .3; if (i.k === 'fossil') { const v = f(.045, 8) * 5, q = Math.floor(v); h = (q + smooth(.55, .95, v - q) - 1) * 1.5; }
+  if (i.k === 'scorch') { h = 12 * smooth(33, 13, d) + (Math.abs(f(.07) - .5)) * 7; h = lerp(h, 7.5, smooth(12.5, 9, d)); } if (i.k === 'star') h = f(.05, 3) * 3 + 4.5 * smooth(8, 0, Math.abs(d - 18)) ; if (i.k === 'star') h = lerp(h, .7, smooth(14, 10, d));
+  h = Math.max(0, h); return lerp(h, .7, smooth(13, 7, Math.hypot(x - i.hub[0], z - i.hub[1])));
+}
+const HGT = new Float32Array(N * NZ), PD = new Float32Array(N * NZ);
+for (let j = 0; j < NZ; j++) for (let i = 0; i < N; i++) {
   const x = i - R, z = j - R, pd = PD[j * N + i] = pathDist(x, z); let h = Math.max(0, fbm(x * .05 + 9, z * .05) * 5 - 1.6);
   const sn = LAND.snow(x, z), as = LAND.ash(x, z), de = LAND.desert(x, z);
   h += sn * (fbm(x * .035, z * .035 + 7) * 9 - 2.6) + as * (Math.abs(fbm(x * .05, z * .05) - .5) * 18) + de * Math.sin(x * .09 + fbm(x * .03, z * .03) * 9) * .9 + de * .9;
   const el = LAND.elder(x, z), mo = LAND.moor(x, z), ch = LAND.cherry(x, z), ca = LAND.canyon(x, z), cr = LAND.crystal(x, z), ju = LAND.jungle(x, z), sto = LAND.storm(x, z);
   if (el) h += el * fbm(x * .04, z * .04 + 3) * 3; if (mo) h += mo * (fbm(x * .03, z * .03 + 5) * 9 - 2.5); if (ch) h += ch * (fbm(x * .028 + 4, z * .028) * 7 - 2); if (ca) { const v = fbm(x * .035 + 8, z * .035) * 7, q = Math.floor(v); h += ca * (q + smooth(.6, .95, v - q) - 1.5) * 1.5; } if (cr) h += cr * (fbm(x * .04, z * .04 + 9) * 8 - 2.6) ; if (ju) h += ju * (fbm(x * .05, z * .05) * 5 - .6); if (sto) h += sto * fbm(x * .06, z * .06) * 6;
+  if (x > 270) for (const i of ISL) { const v = LAND[i.k](x, z); if (v) h = lerp(h, isleHeight(i, x, z), v); }
   h = Math.max(0, h);
   for (const t of TOWNS) h = lerp(h, .15 + (t.z < -90 ? 1.2 : 0), smooth(t.r + 12, t.r, Math.hypot(x - t.x, z - t.z)));
   h = lerp(h, h * .55, smooth(5, 1, pd)); h = lerp(h, h * .25, smooth(30, 42, x) * smooth(28, 16, z) * smooth(-36, -24, z) * smooth(90, 76, x));
-  h = lerp(h, 1, smooth(13, 7, Math.hypot(x - 32, z + 52)));
+  h = lerp(h, 1, smooth(13, 7, Math.hypot(x - 32, z + 52))); let bump = 1; for (const [a, b] of PLOTS) { const d = Math.max(Math.abs(x - a), Math.abs(z - b)); if (d < 4) { const k = smooth(3.6, 2.1, d); bump = Math.min(bump, 1 - k); } }
   for (const [a, b, r] of PONDS) { if (Math.abs(x - a) > r + 6 || Math.abs(z - b) > r + 6) continue; const d = Math.hypot(x - a, z - b) + (vnoise(x * .4, z * .4) - .5) * 2; h = lerp(h, -1.7, smooth(r + 3, r - 2.5, d)); }
   h = lerp(h, -2.6, sea(x, z));
-  HGT[j * N + i] = h + edge(x, z) * (12 + fbm(x * .1, z * .1) * 10) + vnoise(x * .9, z * .9) * .14;
+  HGT[j * N + i] = h + edge(x, z) * (12 + fbm(x * .1, z * .1) * 10) + vnoise(x * .9, z * .9) * .14 * bump;
 }
-function groundY(x, z) { const a = clamp(x + R, 0, N - 1.001), b = clamp(z + R, 0, N - 1.001), i = a | 0, j = b | 0, u = a - i, v = b - j, q = j * N + i; return u + v < 1 ? HGT[q] + (HGT[q + 1] - HGT[q]) * u + (HGT[q + N] - HGT[q]) * v : HGT[q + N + 1] + (HGT[q + N] - HGT[q + N + 1]) * (1 - u) + (HGT[q + 1] - HGT[q + N + 1]) * (1 - v); }
+for (const [cx, cz] of [[6, 47.5], [-97, 117.7]]) { const g = HGT[Math.round(cz + R) * N + Math.round(cx + R)]; for (let j = Math.round(cz) - 8; j <= cz + 8; j++) for (let i = Math.round(cx) - 9; i <= cx + 9; i++) { const d = Math.min(...PLOTS.map(([a, b]) => Math.max(Math.abs(i - a), Math.abs(j - b)))); if (d < 5) { const q = (j + R) * N + i + R; HGT[q] = lerp(HGT[q], g, smooth(4.6, 2.4, d)); } } } // level ground under the farm plots
+function groundY(x, z) { const a = clamp(x + R, 0, N - 1.001), b = clamp(z + R, 0, NZ - 1.001), i = a | 0, j = b | 0, u = a - i, v = b - j, q = j * N + i; return u + v < 1 ? HGT[q] + (HGT[q + 1] - HGT[q]) * u + (HGT[q + N] - HGT[q]) * v : HGT[q + N + 1] + (HGT[q + N] - HGT[q + N + 1]) * (1 - u) + (HGT[q + 1] - HGT[q + N + 1]) * (1 - v); }
 const _hex = {}, hx = c => _hex[c] || (_hex[c] = new THREE.Color(c)), _gc = new THREE.Color();
 function groundColor(x, z, y, pd) {
   const c = _gc.copy(hx('#6b9a4c')).lerp(hx('#8fb657'), clamp(fbm(x * .11, z * .11) * 1.7 - .3, 0, 1)), f = (k, t) => t > .004 && c.lerp(hx(k), t);
@@ -116,20 +134,22 @@ function groundColor(x, z, y, pd) {
   f('#3f7a5a', LAND.elder(x, z) * .85); f('#5d9468', LAND.elder(x, z) * nz * .5); f('#8d9a5c', LAND.moor(x, z) * .8); f('#9a78a8', LAND.moor(x, z) * nz * .85); f('#a9c86a', LAND.cherry(x, z) * .8); f('#efb4c4', LAND.cherry(x, z) * nz * .6); f('#5fae4c', LAND.jungle(x, z) * .9); f('#66737c', LAND.storm(x, z)); f('#4f5a52', LAND.storm(x, z) * nz * .7);
   f('#e2bf80', de); f('#d3a868', de * clamp(fbm(x * .2, z * .08) * 1.6 - .5, 0, 1) * .7); f('#eef4f8', sn); f('#c9dbe6', sn * clamp(fbm(x * .15, z * .15) * 2 - .8, 0, 1) * .8); f('#4f444b', as); f('#6b4a45', as * clamp(fbm(x * .2, z * .2) * 2 - .8, 0, 1) * .8);
   f('#c9744a', LAND.canyon(x, z)); f('#a8553a', LAND.canyon(x, z) * clamp(Math.sin(y * 4.2) * .5 + .3, 0, 1) * .8); f('#b9cdea', LAND.crystal(x, z)); f('#8fa8dc', LAND.crystal(x, z) * nz * .8);
+  if (x > 270) { const I = (k, a, b, m = .8) => { const v = LAND[k](x, z); f(a, v); f(b, v * nz * m); }; I('honey', '#8db04e', '#bdb552', .55); I('glow', '#4a6f7a', '#6a58a0'); I('drown', '#6f9a80', '#8fa890'); I('fossil', '#a39a58', '#b98f5a'); I('scorch', '#453a40', '#6b3a34'); I('star', '#4c4878', '#7a68b8'); f('#ff8a3a', LAND.scorch(x, z) * smooth(9.5, 7, Math.hypot(x - 442, z + 160)) * nz * .5); }
   for (const t of NEWT) { const d = Math.hypot(x - t.x, z - t.z); if (d < 16) f('#c4b192', smooth(12, 8, d) * .85); }
   f('#98917f', smooth(20, 10, Math.hypot(x + 40, z + 46)) * .8); f(sn > .5 ? '#a8a5a8' : as > .5 ? '#7d6a62' : '#c2a273', smooth(2.3, 1.2, pd)); f('#b9a582', smooth(9, 5.5, Math.hypot(x, z - 19))); f('#c4b192', smooth(13, 9, Math.hypot(x - 122, z - 24)) * .9);
   f(sn > .5 ? '#b9d3df' : '#dcc794', smooth(-.05, -.4, y)); f('#5a8d82', smooth(-.6, -1.4, y)); f(sn > .4 ? '#dfe8ee' : as > .4 ? '#3f363c' : de > .4 ? '#b98f62' : '#8b8791', smooth(6.5, 11, y + fbm(x * .3, z * .3) * 4));
   return c;
 }
-const over = new Area('over', -R, -R, 2 * R, 2 * R); over.y = groundY;
-for (let j = 0; j < 2 * R; j++) for (let i = 0; i < 2 * R; i++) { const x = i - R + .5, z = j - R + .5; if (groundY(x, z) < -.42 || (Math.max(-x, Math.abs(z)) > 268 && edge(x, z) > .16)) over.blocked[j * 2 * R + i] = 1; }
+const over = new Area('over', -R, -R, MW, 2 * R); over.y = groundY;
+for (let j = 0; j < 2 * R; j++) for (let i = 0; i < MW; i++) { const x = i - R + .5, z = j - R + .5; if (groundY(x, z) < -.42 || (Math.max(-x, Math.abs(z)) > 268 && edge(x, z) > .16)) over.blocked[j * MW + i] = 1; }
 function instanced(parts, spots, area, glow) { // spots: [x, z, scale, turn]
   const g = parts.isBufferGeometry ? parts : fuse(parts, .07), m = new THREE.InstancedMesh(g, glow ? GLOW : MAT, spots.length), o = new THREE.Object3D();
   m.castShadow = !glow; m.receiveShadow = !glow; m.frustumCulled = false;
   spots.forEach(([x, z, s = 1, r = 0, y], i) => { o.position.set(x, y ?? area.y(x, z), z); o.rotation.set(0, r, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
   area.root.add(m); return m;
 }
-const HOUSES = [], DOCKS = [], ISLEDOCK = [[186, 52], [200, -96]];
+const HOUSES = [], DOCKS = [], ISLEDOCK = [[186, 52], [200, -96], ...ISL.map(i => i.dock)];
+const onDock = (x, z, m = 0) => ISLEDOCK.some(d => Math.abs(x - d[0]) < 7.5 + m && Math.abs(z - d[1]) < 1.6 + m) || [16, 34].some(d => x > 148 - m && x < 163.5 + m && Math.abs(z - d) < 1.6 + m), onPlot = (x, z, m = 1.9) => PLOTS.some(([a, b]) => Math.abs(x - a) < m && Math.abs(z - b) < m);
 const CH = 50, chunks = []; let mapPix = null;
 function scatter(parts, spots, opt = {}) { // same model many times, split into tiles so far ones are skipped
   const g = fuse(parts, .07), by = {}, out = []; spots.forEach((s, i) => { (by[Math.floor(s[0] / CH) + ',' + Math.floor(s[1] / CH)] ||= []).push(i); });
@@ -142,19 +162,19 @@ function putHouse(x, z, w, d, a, b, c, ry, o = {}) { const m = put(over, house(w
 function putPost(x, z) { put(over, PROPS.post(), x, z, 0, .2); over.lamps.push([x + .5, 2.3, z, '#ffc070', 11]); }
 const HP2 = Math.PI / 2; let lampTower;
 function buildOverworld() {
-  mapPix = new Uint8ClampedArray(4 * R * R * 4);
-  for (let cj = 0; cj < 12; cj++) for (let ci = 0; ci < 12; ci++) {
+  mapPix = new Uint8ClampedArray(MW * 2 * R * 4);
+  for (let cj = 0; cj < 12; cj++) for (let ci = 0; ci < MW / 50; ci++) {
     const pos = new Float32Array(2500 * 18), col = new Float32Array(2500 * 18); let o = 0;
     for (let j = cj * 50; j < cj * 50 + 50; j++) for (let i = ci * 50; i < ci * 50 + 50; i++) {
       const q = j * N + i, a = HGT[q], b = HGT[q + 1], d = HGT[q + N], e = HGT[q + N + 1], x = i - R, z = j - R, y = (a + b + d + e) / 4, c = groundColor(x + .5, z + .5, y, (PD[q] + PD[q + N + 1]) / 2);
       const h1 = .96 + hash(x, z) * .08, h2 = .96 + hash(z, x) * .08, set = (px, py, pz, h) => { pos[o] = px; pos[o + 1] = py; pos[o + 2] = pz; col[o] = c.r * h; col[o + 1] = c.g * h; col[o + 2] = c.b * h; o += 3; };
       set(x, a, z, h1); set(x, d, z + 1, h1); set(x + 1, b, z, h1); set(x + 1, b, z, h2); set(x, d, z + 1, h2); set(x + 1, e, z + 1, h2);
-      if (y < WATER) c.copy(hx('#5aa7ba')); else c.multiplyScalar(clamp(.9 + (e - a) * -.25, .5, 1.25)); c.convertLinearToSRGB(); const p = (j * 2 * R + i) * 4; mapPix[p] = c.r * 255; mapPix[p + 1] = c.g * 255; mapPix[p + 2] = c.b * 255; mapPix[p + 3] = 255;
+      if (y < WATER) c.copy(hx('#5aa7ba')); else c.multiplyScalar(clamp(.9 + (e - a) * -.25, .5, 1.25)); c.convertLinearToSRGB(); const p = (j * MW + i) * 4; mapPix[p] = c.r * 255; mapPix[p + 1] = c.g * 255; mapPix[p + 2] = c.b * 255; mapPix[p + 3] = 255;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, MAT); m.receiveShadow = true; over.root.add(m); const c = g.boundingSphere; chunks.push({ m, x: c.center.x, z: c.center.z, r: c.radius, far: 999 });
   }
-  { const w = new THREE.Mesh(new THREE.PlaneGeometry(1300, 1300), new THREE.MeshPhongMaterial({ color: '#4f9db0', transparent: true, opacity: .78, shininess: 90, specular: '#ffe2b8' })); w.rotation.x = -HP2; w.position.y = WATER; over.root.add(w); }
+  { const w = new THREE.Mesh(new THREE.PlaneGeometry(1700, 1300), new THREE.MeshPhongMaterial({ color: '#4f9db0', transparent: true, opacity: .78, shininess: 90, specular: '#ffe2b8' })); w.rotation.x = -HP2; w.position.set(100, WATER, 0); over.root.add(w); }
   // Wickmere
   for (const h of [[-12, 11, 7, 5.5, '#eadcc0', '#a8503c', '#b65c44', 0], [13, 11, 6.5, 5, '#d8cdb8', '#4d6b78', '#5a7986', 0], [-13, 29, 6, 5, '#e6d2b2', '#6f7d45', '#7c8b4f', HP2], [13.5, 28, 6, 5, '#efe3cc', '#8a4a5a', '#985768', -HP2], [-6, 40, 6, 5, '#e2d3b4', '#a8703c', '#b67c46', 0], [27, 20, 8, 6.5, '#d8d4c8', '#3f7f8a', '#4c8d98', -HP2]]) putHouse(...h);
   const sign = (x, z, ry) => { const s = PROPS.coinSign(); s.position.set(x, groundY(x, z) + 3.4, z); s.rotation.y = ry; over.root.add(s); };
@@ -176,7 +196,7 @@ function buildOverworld() {
   // Sunscar camp and ruins
   for (const [x, z, r, c] of [[110, 126, .6, '#e8d2a4'], [111, 137, 1.4, '#d8b98a'], [125, 139, 3, '#e8d2a4'], [126, 125, -.7, '#c98f6b']]) put(over, PROPS.tent(c), x, z, r, 2.1); for (let i = 0; i < 9; i++) { const a = i * .698; put(over, PROPS.ruin(), 150 + Math.sin(a) * 11, 160 + Math.cos(a) * 11, a, .8); }
   // Barleyholt
-  for (const h of [[-122, 104, 7, 6, '#efe3cc', '#a8503c', '#b65c44', HP2], [-110, 99, 8, 6, '#e6d2b2', '#6f7d45', '#7c8b4f', 0], [-97, 102, 6, 5, '#e2d3b4', '#a8703c', '#b67c46', -HP2], [-119, 121, 9, 7, '#a8503c', '#5a4a4a', '#665454', Math.PI]]) putHouse(...h); put(over, PROPS.well(), -106, 109, 0, 1.2); put(over, PROPS.cart(), -101, 120, 2, 1.2);
+  for (const h of [[-122, 104, 7, 6, '#efe3cc', '#a8503c', '#b65c44', HP2], [-110, 99, 8, 6, '#e6d2b2', '#6f7d45', '#7c8b4f', 0], [-97, 102, 6, 5, '#e2d3b4', '#a8703c', '#b67c46', -HP2], [-119, 121, 9, 7, '#a8503c', '#5a4a4a', '#665454', Math.PI]]) putHouse(...h); put(over, PROPS.well(), -106, 109, 0, 1.2); put(over, PROPS.cart(), -89, 122.4, 2, 1.2);
   // the six newer towns share one layout, each in its own colours
   for (const t of NEWT) { const { x, z, wall: w, roof: a, roof2: b } = t; for (const [p, q, W, D, ry] of [[-10, -12, 7, 6, 0], [0, -14, 8, 6, 0], [10, -12, 6.5, 5.5, 0], [-8, 14, 7, 6, Math.PI], [8, 14, 7, 6, Math.PI], [16, 1, 7, 6, -HP2]]) putHouse(x + p, z + q, W, D, w, a, b, ry); sign(x, z - 10.2, 0); put(over, PROPS.market(), x, z, 0, 2.4); for (const [p, q] of [[-7, -7], [8, -6], [-7, 7.5], [8, 7.5], [0, 10]]) putPost(x + p, z + q); put(over, PROPS.barrel(), x + 12, z - 7.6, 0, .4); put(over, PROPS.crate(), x + 13, z + 7, .4, .5); }
   for (const [x, z, b] of ISLEDOCK) { const d = put(over, PROPS.dock(), x, z); d.position.y = -.1; for (let i = x - 8; i < x + 7; i++) for (let j = z - 1; j < z + 1; j++) { const c = over.cell(i + .5, j + .5); if (c >= 0) over.blocked[c] = 0; } const s = PROPS.boat(); s.position.set(x - 3, WATER, z + 4); s.rotation.y = 1.4; over.root.add(s); }
@@ -194,11 +214,15 @@ function buildOverworld() {
     const x = rnd() * 580 - 290, z = rnd() * 580 - 290, k = key(x, z); if (used[k] || !clearOf(x, z, 2.6)) continue;
     const land = REG[landAt(x, z)]; if (rnd() > land.thick) continue;
     const [a, b] = [Math.floor(x / 3), Math.floor(z / 3)]; if ([[1, 0], [0, 1], [-1, 0], [0, -1]].some(([p, q]) => { const o = used[(a + p) + ',' + (b + q)]; return o && Math.hypot(o[0] - x, o[1] - z) < 2.7; })) continue;
-let w = rnd() * land.trees.reduce((n, q) => n + q[1], 0), t = land.trees[0][0]; for (const [n, q] of land.trees) { w -= q; if (w < 0) { t = n; break; } } if ((t === 1 || t === 2) && rnd() < .6 && PONDS.some(q => Math.hypot(x - q[0], z - q[1]) < q[2] + 9)) t = 7; used[k] = [x, z]; spots[t].push([x, z, .85 + rnd() * .55, rnd() * 6]);
+let w = rnd() * land.trees.reduce((n, q) => n + q[1], 0), t = land.trees[0][0]; for (const [n, q] of land.trees) { w -= q; if (w < 0) { t = n; break; } } if ((t === 1 || t === 2) && rnd() < .6 && PONDS.some(q => Math.hypot(x - q[0], z - q[1]) < q[2] + 9)) t = 7; const size = .85 + rnd() * .55, turn = rnd() * 6; if (onDock(x, z, 3)) continue; used[k] = [x, z]; spots[t].push([x, z, size, turn]);
+  }
+  for (const I of ISL) for (let i = 0; i < 2600; i++) { // trees of the eastern islands
+    const a = rnd() * 6.3, d = Math.sqrt(rnd()) * (I.q + 4), x = I.x + Math.sin(a) * d, z = I.z + Math.cos(a) * d, k = key(x, z), L = REG[I.k]; if (used[k] || !clearOf(x, z, 2.6) || onDock(x, z, 3) || rnd() > L.thick) continue; const [p, q] = [Math.floor(x / 3), Math.floor(z / 3)]; if ([[1, 0], [0, 1], [-1, 0], [0, -1]].some(([m, n]) => { const o = used[(p + m) + ',' + (q + n)]; return o && Math.hypot(o[0] - x, o[1] - z) < 2.9; })) continue;
+    let w = rnd() * L.trees.reduce((n, t) => n + t[1], 0), t = L.trees[0][0]; for (const [n, v] of L.trees) { w -= v; if (w < 0) { t = n; break; } } used[k] = [x, z]; spots[t].push([x, z, .85 + rnd() * .5, rnd() * 6]);
   }
   const all = spots.flat(), st = scatter([cyl(.24, .3, .4, 7, '#6b4630', 0, .2), cyl(.2, .2, .03, 7, '#d9b17c', 0, .41)], all.map(s => [s[0], s[1], .001]), { nodes: 1, far: 70 }); let si = 0;
   spots.forEach((list, k) => { const m = scatter(TREES[k], list, { nodes: 1 }); list.forEach((s, i) => { over.block(s[0], s[1], .35); addNode('tree' + k, over, s[0], s[1], { inst: m[i][0], idx: m[i][1], spot: s, stumps: st[si][0], sidx: st[si++][1] }); }); });
-  const many = (n, d, f = () => true, s0 = .7) => { const a = []; for (let i = 0; i < n * 9 && a.length < n; i++) { const x = rnd() * 580 - 290, z = rnd() * 580 - 290; if (over.free(x, z) && Math.hypot(x, z - 19) > 8 && Math.hypot(x - 122, z - 24) > 12 && f(x, z) && pathDist(x, z) > d) a.push([x, z, s0 + rnd() * .7, rnd() * 6]); } return a; };
+  const many = (n, d, f = () => true, s0 = .7) => { const a = []; for (let i = 0; i < n * 9 && a.length < n; i++) { const x = rnd() * 580 - 290, z = rnd() * 580 - 290; if (over.free(x, z) && !onPlot(x, z) && !onDock(x, z, 1) && Math.hypot(x, z - 19) > 8 && Math.hypot(x - 122, z - 24) > 12 && f(x, z) && pathDist(x, z) > d) a.push([x, z, s0 + rnd() * .7, rnd() * 6]); } return a; };
   const green = (x, z) => !['snow', 'ash', 'desert', 'canyon', 'crystal', 'storm'].includes(landAt(x, z)), F = { flat: 1, far: 62 };
   scatter([0, 1, 2, 3, 4].map(i => [place(new THREE.ConeGeometry(.05, .5, 3), Math.sin(i * 1.3) * .14, .22, Math.cos(i * 1.3) * .14, .25 * Math.cos(i), 0, .25 * Math.sin(i)), i % 2 ? '#8dbb55' : '#76a54c']), many(27000, 1.9, green), F);
   for (const c of ['#f3e9d2', '#e86f5c', '#8f7fe0']) scatter([cyl(.015, .015, .36, 3, '#5f9148', 0, .18), ball(.075, c, 0, .4), ball(.03, '#f5d35a', 0, .46), cyl(.015, .015, .26, 3, '#5f9148', .16, .13, .05), ball(.06, c, .16, .28, .05)], many(1400, 2, green), F);
@@ -208,8 +232,25 @@ let w = rnd() * land.trees.reduce((n, q) => n + q[1], 0), t = land.trees[0][0]; 
   scatter([cyl(.05, .07, .22, 6, '#efe4cf', 0, .11), [place(new THREE.SphereGeometry(.17, 7, 4, 0, 6.3, 0, 1.6), 0, .19), '#cf4f42'], cyl(.03, .04, .14, 6, '#efe4cf', .2, .07), [place(new THREE.SphereGeometry(.1, 6, 3, 0, 6.3, 0, 1.6), .2, .12), '#cf4f42']], many(520, 2, (x, z) => LAND.wood(x, z) > .6 || LAND.elder(x, z) > .6), F);
   scatter([0, 1, 2, 3, 4].map(i => ball(.13, i % 2 ? '#a878b8' : '#8f5fa0', Math.sin(i * 1.3) * .2, .16 + (i % 3) * .08, Math.cos(i * 1.3) * .2)), many(1500, 2, (x, z) => LAND.moor(x, z) > .5), F); scatter([0, 1, 2, 3, 4, 5].map(i => box(.09, .015, .07, i % 2 ? '#f7c4d2' : '#ee9fb6', Math.sin(i * 2.1) * .5, .05, Math.cos(i * 1.7) * .5, 0, i)), many(1500, 1, (x, z) => LAND.cherry(x, z) > .5), F);
   scatter([0, 1, 2, 3, 4].map(i => cone(.12, 1, 3, i % 2 ? '#3f9a4a' : '#58b858', Math.sin(i * 1.26) * .32, .32, Math.cos(i * 1.26) * .32, Math.cos(i * 1.26) * 1, 0, -Math.sin(i * 1.26) * 1)), many(420, 2, (x, z) => LAND.jungle(x, z) > .5), F); scatter([rock(.7, '#a8553a', 0, .25, 0, .4, .2, 0, 1.3, .8, 1), rock(.4, '#c9744a', .5, .1, .3, 1)], many(220, 2.4, (x, z) => LAND.canyon(x, z) > .6)); scatter([gem(.22, '#8fb8ff', 0, .3, 0, .2, 0, .2, 1, 2, 1), gem(.16, '#c9a2ff', .25, .2, .1, 0, 0, -.5, 1, 2, 1)], many(320, 2, (x, z) => LAND.crystal(x, z) > .6), F);
+  buildIsles(clearOf, F);
 }
-{ const y0 = over.y; over.y = (x, z) => x > 178 && x < 208 && ISLEDOCK.some(d => Math.abs(z - d[1]) < 1.6 && Math.abs(x - d[0]) < 7.4) ? Math.max(.05, y0(x, z)) : x > 148.6 && x < 163 && DOCKS.some(d => Math.abs(z - d) < 1.6) ? Math.max(.05, y0(x, z)) : y0(x, z); }
+{ const y0 = over.y; over.y = (x, z) => x > 148 && onDock(x, z) && x > 148.6 ? Math.max(.05, y0(x, z)) : y0(x, z); }
+
+// ---------- the eastern islands: scenery ----------
+function buildIsles(clearOf, F) {
+  const on = (k, n, gap = 2, s0 = .7) => { const I = ISL.find(i => i.k === k), a = []; for (let i = 0; i < n * 6 && a.length < n; i++) { const q = rnd() * 6.3, d = Math.sqrt(rnd()) * (I.q + 2), x = I.x + Math.sin(q) * d, z = I.z + Math.cos(q) * d; if (over.free(x, z) && !onDock(x, z, 1) && pathDist(x, z) > gap && groundY(x, z) > -.1 && !NEWT.some(t => Math.hypot(x - t.x, z - t.z) < 14)) a.push([x, z, s0 + rnd() * .7, rnd() * 6]); } return a; };
+  const tuft = (a, b) => [0, 1, 2, 3, 4].map(i => [place(new THREE.ConeGeometry(.05, .5, 3), Math.sin(i * 1.3) * .14, .22, Math.cos(i * 1.3) * .14, .25 * Math.cos(i), 0, .25 * Math.sin(i)), i % 2 ? a : b]), bloom = c => [cyl(.015, .015, .36, 3, '#5f9148', 0, .18), ball(.085, c, 0, .4), ball(.035, '#fff3c0', 0, .47), cyl(.015, .015, .26, 3, '#5f9148', .16, .13, .05), ball(.07, c, .16, .28, .05)];
+  scatter(tuft('#c8cc55', '#a3b84a'), on('honey', 1100, 1.9), F); for (const c of ['#ffd84a', '#f39ad0', '#ffffff', '#b48af0']) scatter(bloom(c), on('honey', 380), F); scatter(tuft('#5fa8a0', '#4f8f94'), on('glow', 900, 1.9), F); scatter(tuft('#8fb080', '#7a9f78'), on('drown', 600, 1.9), F); scatter(tuft('#b0a85a', '#96944c'), on('fossil', 800, 1.9), F);
+  scatter([0, 1, 2, 3, 4].map(i => cone(.13, 1.1, 3, i % 2 ? '#5a944e' : '#74ad55', Math.sin(i * 1.26) * .32, .32, Math.cos(i * 1.26) * .32, Math.cos(i * 1.26), 0, -Math.sin(i * 1.26))), on('fossil', 260), F); scatter([cyl(.05, .07, .22, 6, '#efe4cf', 0, .11), [place(new THREE.SphereGeometry(.2, 7, 4, 0, 6.3, 0, 1.6), 0, .19), '#8a6ae0'], cyl(.03, .04, .14, 6, '#efe4cf', .24, .07), [place(new THREE.SphereGeometry(.12, 6, 3, 0, 6.3, 0, 1.6), .24, .12), '#5fd0c0']], on('glow', 520), F);
+  scatter([rock(.5, '#8f8a86', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), rock(.28, '#a19b95', .5, .1, .25, 1)], [...on('honey', 40, 2.6), ...on('fossil', 70, 2.6)]); scatter([rock(.55, '#6f8f8a', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), box(.7, .3, .5, '#8fb0a8', .7, .15, .2, .2, .5)], on('drown', 90, 2.6)); scatter([rock(.6, '#3a3036', 0, .2, 0, .4, .2, 0, 1.2, .8, 1), gem(.12, '#ff7a3a', .3, .4, .4)], on('scorch', 170, 2.4)); scatter([gem(.24, '#b9a2ff', 0, .32, 0, .2, 0, .2, 1, 2, 1), gem(.16, '#8fe8ff', .25, .2, .1, 0, 0, -.5, 1, 2, 1)], on('star', 210), F); scatter([rock(.5, '#4a4568', 0, .2, 0, .4, .2, 0, 1.2, .8, 1)], on('star', 90, 2.4));
+  const big = (k, n, prop, r, lamp, gap = 5) => { let left = n; for (const [x, z, s, a] of on(k, n * 8, gap)) { if (!left) break; if (!clearOf(x, z, gap) || !over.free(x + r, z) || !over.free(x - r, z)) continue; left--; put(over, PROPS[prop](), x, z, a, r, .8 + s * .3); if (lamp) over.lamps.push([x, 1.2, z + 1, lamp, 9]); } };
+  big('honey', 12, 'hive', .8); big('glow', 34, 'glowshroom', .4, '#6ff0d8', 3); big('drown', 16, 'drownedcol', .9); big('fossil', 4, 'ribs', 2.4, null, 7); big('fossil', 5, 'bigskull', 1.5); big('scorch', 14, 'lavapool', 2, '#ff7a2a'); big('scorch', 9, 'spire', 1.8, '#ff7a3a'); big('star', 9, 'meteor', 1.8, '#b9a2ff'); big('star', 14, 'crystals', 1.4, '#a8b8ff');
+  put(over, PROPS.wreck(), 318, 108, .7, 3); put(over, PROPS.wreck(), 344, 156, 2.2, 3);
+  for (let i = 0; i < 8; i++) { const a = i * .785 + .39; put(over, PROPS.drownedcol(), 350 + Math.sin(a) * 9.6, 138 + Math.cos(a) * 9.6, a, .8); put(over, PROPS.statue(), 448 + Math.sin(a) * 10.4, -32 + Math.cos(a) * 10.4, a + Math.PI, .9); over.lamps.push([448 + Math.sin(a) * 9.4, 3, -32 + Math.cos(a) * 9.4, '#c9b2ff', 9]); }
+  for (let i = 0; i < 6; i++) { const a = i * 1.047; put(over, PROPS.hive(), 342 + Math.sin(a) * 9, -164 + Math.cos(a) * 9, a, .7); over.lamps.push([442 + Math.sin(a) * 9, 1.4, -160 + Math.cos(a) * 9, '#ff7a2a', 13]); }
+  for (const I of ISL) if (!I.town) { const [x, z] = I.hub; put(over, PROPS.tent({ honey: '#ffd97a', drown: '#8fc0b8', fossil: '#d8c08a', scorch: '#8a4a42', star: '#8a80d0' }[I.k]), x + 1, z - 6.5, .2, 2.1); putPost(x - 5, z - 2.4); putPost(x + 5.5, z + 3); put(over, PROPS.barrel(), x + 4.2, z - 5.6, 0, .4); put(over, PROPS.crate(), x + 4.8, z - 6.5, .4, .5); }
+  for (const I of ISL) for (const d of [-5, 5]) over.lamps.push([I.dock[0] + d, 2.2, I.dock[1] + 1.4, '#ffc070', 8]);
+}
 
 // ---------- the barrow ----------
 const DX = 700, TW = 41, TH = 48; // dungeon sits far from the overworld; tiles are 2 units

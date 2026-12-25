@@ -117,7 +117,7 @@ function humanoid(o) {
   root.scale.setScalar(o.scale || 1);
   return { root, hips, torso, head, armL, armR, legL, legR, grip, off, armour, cape, kind: 'biped', phase: Math.random() * 9 };
 }
-function hold(m, slot, item) { m[slot].clear(); if (item) m[slot].add(item); }
+let hold = function (m, slot, item) { m[slot].clear(); if (item) m[slot].add(item); };
 function wearArmour(m, t) {
   m.armour.clear(); if (!t) return;
   const c = t === 'rusty' ? '#7a5638' : METAL[t], d = t === 'rusty' ? '#5b3a28' : '#5f6d78';

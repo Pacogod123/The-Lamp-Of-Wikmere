@@ -1,7 +1,7 @@
 // Game: state, controls, fighting, gathering, quests and the main loop.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const canvas = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = (() => { try { return new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { const b = document.getElementById('go'); b.disabled = true; b.textContent = "This computer or browser can't show 3D graphics"; throw e; } })();
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, .3, 170);
@@ -23,6 +23,8 @@ const MOOD = {
   sands: { sky: '#eec796', hs: '#ffeccb', hg: '#a07c52', hi: 1.6, sun: '#ffdcaa', si: 2.3, dir: [16, 32, 20], near: 44, far: 115, lamp: .6 },
   isle: { sky: '#9fdcec', hs: '#d8f4ff', hg: '#8a9a5c', hi: 2, sun: '#fff0c8', si: 2.9, dir: [18, 34, 14], near: 46, far: 125, lamp: .5 }, stormy: { sky: '#56647a', hs: '#a8b8d8', hg: '#4a5058', hi: 1.8, sun: '#b9c4f0', si: 1.5, dir: [-14, 30, 12], near: 24, far: 74, lamp: 1.4 },
   glitter: { sky: '#8fa8e0', hs: '#cfe0ff', hg: '#7f86b8', hi: 1.7, sun: '#e8d8ff', si: 1.7, dir: [-20, 28, 14], near: 28, far: 88, lamp: 1.2 }, canyon: { sky: '#e8a880', hs: '#ffdcc0', hg: '#8a5a48', hi: 1.8, sun: '#ffd0a0', si: 2.5, dir: [22, 26, 16], near: 40, far: 112, lamp: .8 },
+  honeyed: { sky: '#f4d9a0', hs: '#eef4ff', hg: '#9a9a68', hi: 2, sun: '#fff0cc', si: 2.5, dir: [20, 34, 14], near: 48, far: 128, lamp: .4 }, glowy: { sky: '#3f4a78', hs: '#a8b8f0', hg: '#4a5a6a', hi: 1.9, sun: '#b8c8ff', si: 1.4, dir: [-16, 30, 12], near: 24, far: 78, lamp: 1.5 }, drowned: { sky: '#8fb8b8', hs: '#d0f0ec', hg: '#6a7f78', hi: 1.8, sun: '#e0fff4', si: 1.9, dir: [-20, 28, 14], near: 22, far: 76, lamp: 1.1 },
+  primal: { sky: '#c8d8a8', hs: '#f0ffd8', hg: '#8a8458', hi: 2, sun: '#fff0b8', si: 2.8, dir: [18, 32, 16], near: 42, far: 116, lamp: .6 }, scorched: { sky: '#7a3a34', hs: '#e8a890', hg: '#4f343a', hi: 1.8, sun: '#ff9a5a', si: 2.2, dir: [16, 28, -14], near: 26, far: 84, lamp: 1.5 }, starry: { sky: '#1c1a40', hs: '#a8a0f0', hg: '#4a4570', hi: 1.9, sun: '#c0b8ff', si: 1.5, dir: [-18, 30, 14], near: 28, far: 92, lamp: 1.5 },
   elder: { sky: '#7fae9c', hs: '#c8f0dc', hg: '#4a5f4a', hi: 1.8, sun: '#e8ffd0', si: 2, dir: [-16, 32, 14], near: 24, far: 80, lamp: 1.2 }, moor: { sky: '#a89ab8', hs: '#d8ccec', hg: '#6f6660', hi: 1.9, sun: '#ffdcc8', si: 2, dir: [-24, 24, 12], near: 26, far: 86, lamp: 1.1 }, cherry: { sky: '#f3c6d2', hs: '#ffe8f0', hg: '#8f8a5c', hi: 2.1, sun: '#ffe8d0', si: 2.6, dir: [20, 30, 16], near: 42, far: 116, lamp: .7 },
   barrow: { sky: '#0b1020', hs: '#8ea2d6', hg: '#39405a', hi: 1.55, sun: '#a9bcf0', si: .75, dir: [10, 34, 12], near: 22, far: 48, lamp: 1.5 }
 };
@@ -70,22 +72,22 @@ const addThing = (name, verb, area, x, z, r, h, use, o = {}) => add({ type: 'thi
 const heroLook = { skin: '#e3b08c', hair: '#5a3320', top: '#3f6f78', sleeve: '#e8dcc2', pants: '#5c4a3c', boots: '#4a3022', belt: '#7a4a2c', cape: '#b8473a', scarf: '#b8473a' };
 const LOOKS = [['#b8473a', '#3f6f78'], ['#3f5f9a', '#c9a24a'], ['#4f7f45', '#8a6a4a'], ['#8a4a9a', '#4a5068'], ['#d98a2f', '#5a3f34'], ['#2f8f86', '#b8a888'], ['#e98fa8', '#6f5f8a'], ['#3a3442', '#8a2f3a']];
 function makeHero() { const [a, b] = LOOKS[G.look] || LOOKS[0]; scene.remove(P.m.root); Object.assign(heroLook, { cape: a, scarf: a, top: b }); P.m = humanoid(heroLook); scene.add(P.m.root); dressHero(); }
-function sail(n, x, z) { if (G.coins < 25) return say('Come back with twenty-five coins and we will talk.', bye()); G.coins -= 25; sfx('coin'); show(null); fade(() => { travel(over, ...over.nearestFree(x, z)); banner(n, 'You step off the boat'); save(); }, `Sailing to ${n}`); return null; }
+function sail(n, x, z, c = 25) { if (G.coins < c) return say(`Come back with ${c} coins and we will talk.`, bye()); G.coins -= c; sfx('coin'); show(null); fade(() => { travel(over, ...over.nearestFree(x, z)); banner(n, 'You step off the boat'); save(); }, `Sailing to ${n}`); return null; }
 const P = { type: 'hero', x: 0, z: 27, y: 0, r: .45, h: 1.9, rot: Math.PI, path: [], move: 0, m: humanoid(heroLook), goal: null, job: null, dead: 0, hurtT: 99, repath: 0 };
 scene.add(P.m.root);
 const lvlOf = x => { let a = 1, b = MAXL; while (a < b) { const m = (a + b + 1) >> 1; XPT[m] <= x ? a = m : b = m - 1; } return a; };
 const skillLvl = k => { const x = G.skills[k], l = lvlOf(x); return { l, x: x - XPT[l], need: l >= MAXL ? 1 : XPT[l + 1] - XPT[l] }; }, L = k => lvlOf(G.skills[k]);
 const combatLvl = () => Math.max(1, Math.floor((L('hp') + L('def')) / 4 + Math.max((L('atk') + L('str')) / 4, L('arch') / 2, L('magic') / 2) + L('devo') / 12)), totalLvl = () => SK.reduce((n, k) => n + L(k), 0);
 const bonus = k => Object.values(G.gear).reduce((s, g) => s + (g?.bonus[k] || 0), 0), buffed = k => (G.buff[k] || 0) > 0, praying = id => G.pray.includes(id);
-const ammo = () => ['stararrow', 'steelarrow', 'arrow'].find(k => count(k)), spell = () => { const s = SPELLS[G.spell]; return s && L('magic') >= s.lvl && (!s.rune || count(s.rune)) ? s : SPELLS[0]; };
+const ammo = () => ['cometarrow', 'obsidianarrow', 'stararrow', 'cobaltarrow', 'steelarrow', 'arrow'].find(k => count(k)), spell = () => { const s = SPELLS[G.spell]; return s && L('magic') >= s.lvl && (!s.rune || count(s.rune)) ? s : SPELLS[0]; };
 function stats() {
   const w = G.gear.weapon, style = w ? KIND[w.kind].style : 'melee', b = Object.values(G.gear).reduce((n, g) => n + (g?.boost?.[0] === style ? g.boost[1] : 0), 0); let d = w?.dmg || 2, acc;
   if (style === 'melee') { d += .5 * (L('str') - 1); acc = L('atk'); } else if (style === 'arch') { d += (ITEMS[ammo()]?.dmg || 0) + .55 * (L('arch') - 1); acc = L('arch'); } else { d += spell().dmg + .55 * (L('magic') - 1); acc = L('magic'); }
-  return { style, max: 55 + 5 * L('hp') + bonus('hp'), dmg: d * (1 + (bonus('power') + b) / 100) * (buffed('might') ? 1.2 : 1) * (praying('dawn') ? 1.22 : praying('power2') ? 1.15 : praying({ melee: 'str1', arch: 'eye1', magic: 'mind1' }[style]) ? (style === 'melee' ? 1.08 : 1.1) : 1), acc: acc + (praying('aim') ? 10 : 0), def: (G.gear.armour?.def || 0) + (G.gear.shield?.def || 0) + (G.gear.helm?.def || 0) + bonus('armour') + Math.round(L('def') * .6), crit: 5 + bonus('crit') + (praying('aim') ? 6 : 0), leech: bonus('leech'), spd: w?.spd || 1, range: w ? KIND[w.kind].range || 0 : 0 };
+  return { style, max: 55 + 5 * L('hp') + bonus('hp'), dmg: d * (1 + (bonus('power') + b) / 100) * (buffed('might') ? 1.2 : 1) * (praying('dawn') ? 1.22 : praying('power2') ? 1.15 : praying({ melee: 'str1', arch: 'eye1', magic: 'mind1' }[style]) ? (style === 'melee' ? 1.08 : 1.1) : 1), acc: acc + (praying('aim') ? 10 : 0), def: (G.gear.armour?.def || 0) + (G.gear.shield?.def || 0) + (G.gear.helm?.def || 0) + (G.gear.legs?.def || 0) + bonus('armour') + Math.round(L('def') * .6), crit: 5 + bonus('crit') + (praying('aim') ? 6 : 0), leech: bonus('leech'), spd: w?.spd || 1, range: w ? KIND[w.kind].range || 0 : 0 };
 }
 function dressHero(tool) {
   const w = G.gear.weapon; hold(P.m, 'grip', tool ? (tool === 'axe' ? GEAR.axe('iron') : GEAR[tool]()) : w ? GEAR[w.kind](w.tier) : null);
-  hold(P.m, 'off', G.gear.shield && !tool ? GEAR.shield(G.gear.shield.tier) : null); wearBody(P.m, G.gear.armour); wearHelm(P.m, G.gear.helm?.tier); P.tool = tool || null;
+  hold(P.m, 'off', G.gear.shield && !tool ? GEAR.shield(G.gear.shield.tier) : null); wearBody(P.m, G.gear.armour); wearHelm(P.m, G.gear.helm?.tier); wearLegs(P.m, G.gear.legs); P.tool = tool || null;
 }
 
 // ---------- bag ----------
@@ -389,11 +391,12 @@ function updateCamera(dt) {
   if (!G.started) { cam.yaw += calm ? 0 : dt * .05; tx_ = 1; tz_ = 20; ty = 3; dist = 25; pitch = .4; }
   if (cam.cine > 0) { cam.cine -= dt; tx_ = 0; tz_ = 18; ty = 6; dist = 24; pitch = .3; k = 1 - Math.exp(-dt * 2); }
   cam.x = lerp(cam.x, tx_, k); cam.z = lerp(cam.z, tz_, k); cam.y = lerp(cam.y, ty, k); cam.d = lerp(cam.d ?? dist, dist, k); cam.p = lerp(cam.p ?? pitch, pitch, k); cam.shake = Math.max(0, cam.shake - dt * 1.6);
-  const s = calm ? 0 : cam.shake * .35, x = cam.x + Math.sin(cam.yaw) * Math.cos(cam.p) * cam.d, z = cam.z + Math.cos(cam.yaw) * Math.cos(cam.p) * cam.d; let y = cam.y + Math.sin(cam.p) * cam.d; if (G.area === over) y = Math.max(y, groundY(clamp(x, -298, 298), clamp(z, -298, 298)) + 1.5);
+  const s = calm ? 0 : cam.shake * .35, x = cam.x + Math.sin(cam.yaw) * Math.cos(cam.p) * cam.d, z = cam.z + Math.cos(cam.yaw) * Math.cos(cam.p) * cam.d; let y = cam.y + Math.sin(cam.p) * cam.d; if (G.area === over) y = Math.max(y, groundY(clamp(x, -298, EAST - 2), clamp(z, -298, 298)) + 1.5);
   camera.position.set(x + rr(-s, s), y + rr(-s, s), z + rr(-s, s)); camera.lookAt(cam.x, cam.y, cam.z);
   sun.target.position.set(Math.round(cam.x), cam.y, Math.round(cam.z)); sun.position.copy(sun.target.position).add(mood.dir);
 }
 function tick(dt) {
+  if (G.hold && G.started) return;
   G.time += dt; if (G.started && !G.paused) G.playtime += dt; const go = !G.paused || !G.started;
   if (go) { nearFight = null; refresh(dt); tickMarket(dt); for (const e of [...ents.here]) e.type === 'mob' ? G.started && updateMob(e, dt) : e.type === 'node' ? updateNode(e, dt) : e.type === 'npc' ? updateNpc(e, dt) : e.type === 'folk' ? updateFolk(e, dt) : e.type === 'peer' ? NET.move(e, dt) : e.chest && (e.obj.lid.rotation.x = lerp(e.obj.lid.rotation.x, G.flags[e.id] ? -1.9 : 0, dt * 6)); updateHero(dt); updateSlams(dt); updateLoot(dt); updateShots(dt); updateWorld(dt);
     if (G.stage === 6 && count('key')) { advance(7, 60); log('You have the barrow key. The door is far to the north.', '#ffe08a'); }

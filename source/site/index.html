@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The Lamp of Wickmere</title>
-<meta name="claude:search" content="A 3D fantasy adventure role-playing game played in the browser. Click to walk, fight, talk, chop, mine, fish and forge, level 28 skills, bank your items and trade in a market with moving prices. Play alone or together with invited friends: see each other, chat, trade and fight the same monsters. Open world with eleven towns, islands, a desert, snow, canyon, marsh, volcano, bosses, prayers, a zoomable map with waypoints and a story about a village lamp that went dark. Low-poly storybook look, saved progress. Similar to RuneScape-style click-to-move RPGs.">
+<meta name="claude:search" content="A 3D fantasy adventure role-playing game played in the browser. Click to walk, fight, talk, chop, mine, fish and forge, level 28 skills, bank your items and trade in a market with moving prices. Online only: play together with invited friends: see each other, chat, trade and fight the same monsters. Open world with eleven towns, islands, a desert, snow, canyon, marsh, volcano, bosses, prayers, a zoomable map with waypoints and a story about a village lamp that went dark. Low-poly storybook look, saved progress. Similar to RuneScape-style click-to-move RPGs.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almendra:wght@700&family=Alegreya+Sans:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -16,8 +16,15 @@
 <main id="title">
   <h1>The Lamp of Wickmere</h1>
   <p>Three nights ago the village lamp went out, and the sun stopped rising. Something under the hill has the flame. Go and get it back.</p>
-  <label for="who">Your name <input id="who" maxlength="16" autocomplete="off" placeholder="Adventurer"></label>
-  <div><button id="go" class="big" disabled>Building the world</button><button id="fresh" hidden>Start a new game</button></div>
+  <label for="who" id="whoL">Your name <input id="who" maxlength="16" autocomplete="off" placeholder="Adventurer"></label>
+  <form id="sign" hidden>
+    <label>Name <input id="sName" maxlength="16" autocomplete="username" spellcheck="false"></label>
+    <label>Password <input id="sPass" type="password" maxlength="100" autocomplete="current-password"></label>
+    <label id="sCodeL" hidden>Join code <input id="sCode" maxlength="40" autocomplete="off" spellcheck="false"></label>
+    <div><button id="sGo" class="big">Sign in</button><button type="button" id="sNew">Make a new account</button></div>
+  </form>
+  <p id="sErr" role="alert"></p><p id="hiya"></p>
+  <div id="play"><button id="go" class="big" disabled>Building the world</button><button id="bring" hidden></button><button id="fresh" hidden>Start a new game</button><button id="other" hidden>Use another account</button></div>
 </main>
 
 <div id="hud" hidden>
@@ -27,7 +34,7 @@
   </section>
   <aside><div id="minibox"><canvas id="mini" width="320" height="320" aria-label="Mini map. Click to walk there, scroll to zoom."></canvas><button id="miIn" aria-label="Zoom the mini map in">+</button><button id="miOut" aria-label="Zoom the mini map out">-</button></div><div id="quest"></div></aside>
   <div id="boss" hidden><b></b><i><u></u></i></div>
-  <div id="chatbox"><div id="log" role="log"></div><form id="chatF"><button type="button" id="netB"><span id="netN">Playing alone</span></button><input id="chat" maxlength="120" placeholder="Press Enter to chat" aria-label="Chat" autocomplete="off"></form></div>
+  <div id="chatbox"><div id="log" role="log"></div><form id="chatF"><button type="button" id="netB"><span id="netN">Connecting</span></button><input id="chat" maxlength="120" placeholder="Press Enter to chat" aria-label="Chat" autocomplete="off"></form></div>
   <q id="mysay" hidden></q>
   <nav id="bar">
     <button id="sk1" class="sk" aria-label="Power strike, key 1"><svg viewBox="0 0 40 40"><path d="M30 5 35 10 18 27l-5-5z" fill="#f4ecd8"/><path d="m10 20 10 10-3 3-3-3-6 6-4-4 6-6-3-3z" fill="#ffb347"/></svg><kbd>1</kbd></button>
@@ -46,11 +53,15 @@
 <section id="panel" hidden role="dialog" aria-labelledby="pt"><header><h2 id="pt"></h2><button id="px" aria-label="Close">Close</button></header><div id="pb"></div></section>
 <section id="talk" hidden role="dialog" aria-labelledby="talkName"><img id="talkImg" alt=""><div><h2 id="talkName"></h2><p id="talkText"></p><div id="talkC"></div></div></section>
 <div id="ctx" hidden></div>
+<section id="notice" hidden role="status"><b id="noticeT"></b><div><strong>Game update coming</strong><span id="noticeN"></span></div></section>
+<div id="updating" hidden role="alert"><h2>Updating the game</h2><p>Your progress is saved. You'll be back in a moment.</p></div>
+<div id="offline" hidden role="alert"><h2 id="offH"></h2><p id="offP"></p><button id="offB" class="big" hidden></button></div>
 <div id="fade"><p></p></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="js/models.js"></script>
 <script src="js/models2.js"></script>
+<script src="js/models3.js"></script>
 <script src="js/world.js"></script>
 <script src="js/data.js"></script>
 <script src="js/game.js"></script>
@@ -58,6 +69,8 @@
 <script src="js/net.js"></script>
 <script src="js/map.js"></script>
 <script src="js/quests.js"></script>
+<script src="js/notice.js"></script>
+<script src="js/online.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

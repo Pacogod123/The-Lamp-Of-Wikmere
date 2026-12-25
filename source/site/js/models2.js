@@ -121,4 +121,4 @@ const SHAPE = {
   table: () => [box(1, .09, .6, '#a8763f', 0, .1), ...[-.4, .4].flatMap(x => [-.22, .22].map(z => box(.08, .5, .08, '#7a5230', x, -.18, z)))],
   cabinet: () => [box(.7, .95, .4, '#8a5a36', 0, 0), box(.3, .8, .04, '#a8763f', -.16, 0, .21), box(.3, .8, .04, '#a8763f', .16, 0, .21), ball(.04, '#d9b45a', -.05, 0, .25), ball(.04, '#d9b45a', .05, 0, .25)]
 };
-function gearModel(g) { const k = g.kind; if (k === 'ring') return mesh(SHAPE.ring()); if (k === 'amulet') return mesh(SHAPE.amulet()); if (k === 'armour' || k === 'robe' || k === 'leather') { const m = { armour: new THREE.Group() }; wearBody(m, g); return m.armour; } return GEAR[k](g.tier); }
+function gearModel(g) { const k = g.kind; if (KIND[k].slot === 'legs') return legsModel(g); if (k === 'ring') return mesh(SHAPE.ring()); if (k === 'amulet') return mesh(SHAPE.amulet()); if (k === 'armour' || k === 'robe' || k === 'leather') { const m = { armour: new THREE.Group() }; wearBody(m, g); return m.armour; } return GEAR[k](g.tier); }
