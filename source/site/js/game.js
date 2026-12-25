@@ -54,10 +54,10 @@ let active = [], actT = 0; // only things near the hero are updated
 const ents = { get here() { return active; } };
 function refresh(dt) {
   actT -= dt; if (actT > 0) return; actT = .35; const A = G.area, next = A.ents.concat(NET.ents(A), loot.filter(l => l.area === A)).filter(e => Math.abs(e.x - P.x) < 58 && Math.abs(e.z - P.z) < 58), set = new Set(next);
-  for (const e of active) if (!set.has(e)) { if (e.m) { e.m.root.visible = false; if (e.type === 'mob') e.m.root.removeFromParent(); } if (e.obj && e.type === 'node') e.obj.visible = false; if (e.bar) { e.bar.remove(); e.bar = null; } if (e.type === 'mob' && e.state === 'fight') { e.state = 'back'; e.path = []; } }
+  for (const e of active) if (!set.has(e)) { if (e.m) { e.m.root.visible = false; if (e.type === 'peer') { if (e.mm) e.mm.root.visible = false; if (e.pt?.m) e.pt.m.root.visible = false; } if (e.type === 'mob') e.m.root.removeFromParent(); } if (e.obj && e.type === 'node') e.obj.visible = false; if (e.bar) { e.bar.remove(); e.bar = null; } if (e.type === 'mob' && e.state === 'fight') { e.state = 'back'; e.path = []; } }
   for (const e of next) if (e.type === 'mob') wake(e); else if (e.m) e.m.root.visible = true; active = next; cullChunks(P.x, P.z, G.started ? MOOD[moodKey()].far + 8 : 100);
 }
-const add = e => { e.area.ents.push(e); e.y = e.area.y(e.x, e.z); return e; };
+const add = e => { e.area.ents.push(e); e.y = e.area.y(e.x, e.z); if (e.m) { e.m.root.visible = false; e.m.root.position.set(e.x, e.y, e.z); } return e; }; // hidden until you come near, and never left in the middle of the map
 function addNode(key, area, x, z, o = {}) { const n = NODES[key]; return add({ ...n, type: 'node', nt: n.type, kind: key, area, x, z, left: n.hits, ...o }); }
 let mobN = 0; const mobById = new Map();
 function addMob(kind, area, x, z, o = {}) {
