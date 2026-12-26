@@ -122,7 +122,7 @@ const TOWNT = { Wickmere: 'wickmere', Saltmarket: 'harbour', 'Port Coral': 'harb
 const SONGAT = { wickmere: 'Wickmere', village: 'Smaller towns', harbour: 'Saltmarket, Port Coral and Gullhaven', market: 'Merrowfair and Millbrook', coldtown: 'Towns in the north', bazaar: 'Towns in the desert and canyon', barrow: 'The barrow', hollow: 'The Hollow', tomb: 'The tomb', grove: 'The grove', rift: 'The rift', vault: 'The Vault of Echoes', home: 'Your house', guild: 'All eight guilds' };
 const MUS = { on: null, want: '', since: 0, fight: 0 };
 function songFor() { // which song belongs here right now
-  let boss = null; for (const e of ents.here) if (e.type === 'mob' && e.d.boss && !e.dead && !e.minion && e.state === 'fight' && Math.hypot(e.x - P.x, e.z - P.z) < 30 && !P.dead) boss = e; if (boss) return [TRACKS['b_' + boss.kind] ? 'b_' + boss.kind : 'b_vault', 0]; const A = G.area, was = MUS.on?.k.startsWith('b_') ? 2.4 : 0;
+  let boss = null; for (const e of ents.here) if (e.type === 'mob' && e.d.boss && !e.dead && !e.minion && (e.state === 'fight' || e.pup) && Math.hypot(e.x - P.x, e.z - P.z) < 30 && !P.dead) boss = e; if (boss) return [TRACKS['b_' + boss.kind] ? 'b_' + boss.kind : 'b_vault', 0]; const A = G.area, was = MUS.on?.k.startsWith('b_') ? 2.4 : 0;
   if (A === barrow) return ['barrow', was]; if (A === hollow) return ['hollow', was]; if (A === vault) return ['vault', was]; if (A === deep) return [deepAt(P.x), was]; if (A === homeA) return ['home', 0];
   for (const k in GLD) if (Math.abs(P.x - GLD[k].x) < GH && Math.abs(P.z - GLD[k].z) < GH) return ['guild', 1]; const t = TOWNS.find(t => Math.hypot(P.x - t.x, P.z - t.z) < (t.r > 20 ? 26 : 23)); if (t) return [TOWNT[t.n] || 'village', was || 3.5]; const l = landAt(P.x, P.z); return [TRACKS[l] ? l : 'vale', was || 5];
 }
@@ -143,7 +143,7 @@ function playStep(S) { // one half beat of the song that is on
 }
 function soundTick() { // five times a second: is it still the right song, and write the next notes
   if (!ac) return; const off = muted || document.hidden || !G.started, now = ac.currentTime; ambTick(off, now); if (off || !VOL.music || !VOL.main) { if (MUS.on) startSong(''); MUS.want = ''; return; }
-  const [k, wait] = songFor(); if (k !== MUS.want) { MUS.want = k; MUS.since = now; } if ((!MUS.on || MUS.on.k !== k) && (!MUS.on || now - MUS.since >= wait)) startSong(k); const S = MUS.on; if (!S) return; MUS.mad = S.k.startsWith('b_') && ents.here.some(e => e.d?.boss && e.state === 'fight' && !e.dead && furious(e));
+  const [k, wait] = songFor(); if (k !== MUS.want) { MUS.want = k; MUS.since = now; } if ((!MUS.on || MUS.on.k !== k) && (!MUS.on || now - MUS.since >= wait)) startSong(k); const S = MUS.on; if (!S) return; MUS.mad = S.k.startsWith('b_') && ents.here.some(e => e.d?.boss && (e.state === 'fight' || e.pup) && !e.dead && furious(e));
   if (S.at < now - .3) S.at = now + .05; const sl = 30 / TRACKS[S.k].b / (MUS.mad ? 1.08 : 1); while (S.at < now + .75) { try { playStep(S); } catch { } S.at += sl; S.step++; }
 }
 

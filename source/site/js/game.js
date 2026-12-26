@@ -110,19 +110,19 @@ function take(id, n) { if (count(id) < n) return false; for (let i = G.bag.lengt
 function useSlot(i) {
   const s = G.bag[i]; if (!s) return; if (aimSpell && aimBag(i)) return;
   if (s.gear) { const g = s.gear, [k, l] = gearReq(g), old = G.gear[g.slot]; if (L(k) < l) return log(`You need ${SKILLS[k].n} level ${l} to use that.`, '#ffb08f'); G.gear[g.slot] = g; if (old) G.bag[i] = { gear: old }; else G.bag.splice(i, 1); G.hp = Math.min(G.hp, stats().max); dressHero(); sfx('equip'); changed(); return; }
-  const t = ITEMS[s.id]; if (t.heal) return drink(s.id); if (t.buff) { caAte(); take(s.id, 1); G.buff[t.buff] = t.sec || 180; if (t.also) G.buff[t.also] = t.sec; sfx('drink'); P.m.sipT = .8; burst(P.x, P.y + 1, P.z, '#ffe08a', 14, 2); return log(`${t.name}: ${t.desc}`); }
-  if (t.sip) { if (G.cd.potion > 0) return log('Wait a moment before the next one.'); caAte(); take(s.id, 1); G.cd.potion = 1.8; sfx('drink'); P.m.sipT = .8; if (t.sip === 'energy') G.energy = 100; else G.faith = Math.min(faithMax(), G.faith + (t.much || 25)); return log(t.sip === 'energy' ? 'Your legs feel fresh again.' : 'You feel your prayers grow stronger.'); }
+  const t = ITEMS[s.id]; if (t.heal) return drink(s.id, s); if (t.buff) { caAte(); sipFrom(s); G.buff[t.buff] = t.sec || 180; if (t.also) G.buff[t.also] = t.sec; sfx('drink'); P.m.sipT = .8; burst(P.x, P.y + 1, P.z, '#ffe08a', 14, 2); return log(`${ITEMS[t.of || s.id].name}: ${t.desc.split('. ')[0]}.`); }
+  if (t.sip) { if (G.cd.potion > 0) return log('Wait a moment before the next one.'); caAte(); sipFrom(s); G.cd.potion = 1.8; sfx('drink'); P.m.sipT = .8; if (t.sip === 'energy') G.energy = 100; else G.faith = Math.min(faithMax(), G.faith + (t.much || 25)); return log(t.sip === 'energy' ? 'Your legs feel fresh again.' : 'You feel your prayers grow stronger.'); }
   if (s.id === 'horn') return useHorn(); if (s.id === 'waystone') return useStone();
   if (t.bury) { if (P.job) return; handsFree(); P.job = { act: 'bury', t: 0, dur: 2 * TICK - .05, loops: 2, at: 2, fn() { } }; take(s.id, 1); sfx('dig'); addSkill('devo', t.bury * (won('bones') && ents.here.some(e => e.name === 'Shrine' && Math.hypot(e.x - P.x, e.z - P.z) < 9) ? 1.5 : 1)); tally('bury'); logRoll('devo', 160); burst(P.x, P.y + .2, P.z, '#8a6a4a', 8, 2); G.faith = Math.min(faithMax(), G.faith + 1); return; }
   if (t.box) return openBox(s.id); if (t.pouch) return openPanel === 'pouch' ? null : show('pouch'); if (t.fire) return lightFire(s.id); if (s.id === 'map') return readMap(); if (SEEDS[s.id]) return log('Click a farm plot to plant seeds.'); log(t.desc);
 }
 function unequip(slot) { const g = G.gear[slot]; if (!g) return; if (G.bag.length >= BAG) return log('Your bag is full.', '#ffb08f'); delete G.gear[slot]; G.bag.push({ gear: g }); G.hp = Math.min(G.hp, stats().max); dressHero(); sfx('equip'); changed(); }
-function drink(id) {
+function drink(id, s = G.bag.find(b => b.id === id)) {
   if (G.cd.potion > 0) return log('Wait a moment before the next one.'); const t = ITEMS[id]; if (G.hp >= stats().max && !(t.pep && G.energy < 95)) return log('You are already at full health.');
-  if (!take(id, 1)) return; caAte(); heal(t.heal); if (t.pep) G.energy = Math.min(100, G.energy + t.pep); if (t.bless) G.faith = Math.min(faithMax(), G.faith + t.bless); G.cd.potion = 1.8; P.cool = Math.max(P.cool, 3); sfx('drink'); P.m.sipT = .8; burst(P.x, P.y + 1, P.z, '#ff8f8f', 12, 2);
+  if (!s || !sipFrom(s)) return; caAte(); heal(t.heal); if (t.pep) G.energy = Math.min(100, G.energy + t.pep); if (t.bless) G.faith = Math.min(faithMax(), G.faith + t.bless); G.cd.potion = 1.8; P.cool = Math.max(P.cool, 3); sfx('drink'); P.m.sipT = .8; burst(P.x, P.y + 1, P.z, '#ff8f8f', 12, 2);
 }
 const HEALS = Object.keys(ITEMS).filter(k => ITEMS[k].heal).sort((a, b) => ITEMS[a].heal - ITEMS[b].heal), foodCount = () => HEALS.reduce((n, k) => n + count(k), 0);
-const quickPotion = () => { const id = HEALS.filter(count); if (!id.length) return log('You have nothing to drink or eat. Cook some food, or buy potions from Odo.'); const miss = stats().max - G.hp; drink(id.find(k => ITEMS[k].heal >= miss * .8) || id[id.length - 1]); };
+const quickPotion = () => { const id = HEALS.filter(count); if (!id.length) return log('You have nothing to drink or eat. Cook some food, or buy potions from Odo.'); const miss = stats().max - G.hp; drink(id.find(k => ITEMS[k].heal >= miss * .8) || id.find(k => ITEMS[k].heal === ITEMS[id[id.length - 1]].heal)); };
 function heal(v) { const m = stats().max, d = Math.min(v, m - G.hp); if (d >= 1) floater(P, '+' + Math.round(d), 'heal'); if (d > 0) G.hp += d; }
 
 // ---------- experience and story ----------
@@ -211,8 +211,10 @@ function dropRare(e) { // the big one: every boss with a mega rare has its own
   const id = RAREOF[e.kind]; if (!id || e.minion) return; if (Math.random() >= rareChance(e.kind)) { G.dry[e.kind] = (G.dry[e.kind] || 0) + 1; return; }
   G.dry[e.kind] = 0; G.rares[id] = (G.rares[id] || 0) + 1; logAdd('u_' + id); const g = makeUnique(id); dropLoot(e.x, e.z + .5, { gear: g }); burst(e.x, e.y + 2, e.z, UNIQ[id].c, 90, 10); setTimeout(() => { banner(g.name, 'Mega rare drop!'); sfx('quest'); }, 1500); log(`Mega rare drop: ${g.name}!`, RARITY[4].c); NET.found(id);
 }
+const BOSSBACK = 30, timedBoss = e => e.d.boss && !e.minion && !e.d.raid && e.area !== hollow && e.area !== vault; // seconds until a boss stands up again. The guardians of the Hollow and the Vault wait for your next run
+function reviveMob(e) { const d = e.d; if (FIGHTS[e.kind]) resetBoss(e); Object.assign(e, { dead: 0, mine: 0, grp: 1, max: d.hp, hp: d.hp, x: e.hx, z: e.hz, state: 'idle', path: [], steps: null, act: -1, half: false }); if (e.back) { e.back = 0; e.calm = G.time + 4; e.wait = 4; if (G.area === e.area && Math.hypot(P.x - e.x, P.z - e.z) < 40) { burst(e.x, e.area.y(e.x, e.z) + 1, e.z, '#ffd45a', 50, 6); sfx('roar'); log(`${e.name} is back!`, '#ffe08a'); } } wake(e); e.m.root.visible = true; e.m.root.rotation.z = 0; }
 function killMob(e, theirs, by) {
-  if (e.dead) return; const ca = e.ca; NET.killed(e, theirs); const mine = !theirs || (e.mine || 0) > e.max * .04 || !!(by && inParty(by) && nearMate(by) && !P.dead && e.area === G.area); e.mine = 0; hollowKill(e); raidKill(e);
+  if (e.dead) return; if (timedBoss(e)) e.back = G.time + BOSSBACK; const ca = e.ca; NET.killed(e, theirs); const mine = !theirs || (e.mine || 0) > e.max * .04 || !!(by && inParty(by) && nearMate(by) && !P.dead && e.area === G.area); e.mine = 0; hollowKill(e); raidKill(e);
   if (!mine) { e.dead = .001; e.hp = 0; e.act = -1; if (P.goal?.e === e) P.goal = null; return; }
   const d = e.d; e.dead = .001; e.hp = 0; e.act = -1; G.kills[e.kind] = (G.kills[e.kind] || 0) + 1; e.ca = ca; caKill(e); sfx(d.boss ? 'bossdie' : 'die'); if (P.goal?.e === e) P.goal = null;
   const lucky = praying('luck') && Math.random() < .2; if (lucky) { floater(P, 'Double drops!', 'crit'); }
@@ -436,7 +438,7 @@ function updateMob(e, dt) {
   const d = e.d, dist = Math.hypot(P.x - e.x, P.z - e.z);
   if (e.dead) { e.dead += dt * .6; if (e.dead < 1.6) { place3(e); animate(e.m, { dead: e.dead }, G.time, dt); } else e.m.root.visible = false;
     if (e.minion && e.dead > 2) { e.m.root.removeFromParent(); mobById.delete(e.mid); const i = e.area.ents.indexOf(e); if (i >= 0) e.area.ents.splice(i, 1); active = active.filter(o => o !== e); return; }
-    if (e.dead > (d.boss ? 110 : e.area !== over ? 75 : 26) && dist > 9) { Object.assign(e, { dead: 0, mine: 0, grp: 1, max: d.hp, hp: d.hp, x: e.hx, z: e.hz, state: 'idle', path: [], act: -1, half: false }); e.m.root.visible = true; e.m.root.rotation.z = 0; } return; }
+    if (e.back ? G.time >= e.back : e.dead > (d.boss ? 110 : e.area !== over ? 75 : 26) && dist > 9) reviveMob(e); return; }
   if (dist > 48) { e.m.root.visible = false; return; } e.m.root.visible = true; scaleBoss(e, dt);
   const self = bossFrame(e, dt), S = styleOf(e); if (NET.puppet(e, dt)) { e.steps = null; return; } if (e.slow > 0) e.slow -= dt; const reach = (S.range || 1.5 + d.r) + .2;
   if (e.state === 'idle' && e.hp < e.max && G.time - (e.seen || 0) > 8) e.hp = Math.min(e.max, e.hp + e.max * dt * .25);
@@ -453,7 +455,7 @@ function mobTick(e, mobs) { // what a monster decides, once every tick
   const same = (a, b) => Math.floor(a[0]) === Math.floor(b[0]) && Math.floor(a[1]) === Math.floor(b[1]), taken = p => same(p, [hx, hz]) || mobs.some(o => o !== e && !o.dead && same(p, endOf(o)));
   const step = n => { const st = [[e.x, e.z]]; for (let i = 0; i < n; i++) { const p = nextTile(e, ...st[st.length - 1]); if (!p) break; if (taken(p)) { e.path = []; break; } st.push(p); } if (st.length > 1) e.steps = st; };
   if (e.state === 'idle') { e.wait -= TICK; if (e.wait <= 0 && !e.path.length) { e.wait = rr(3, 9); const a = rr(0, 6.3), r = rr(1, 4), x = e.hx + Math.sin(a) * r, z = e.hz + Math.cos(a) * r; if (A.free(x, z)) e.path = A.path(e.x, e.z, x, z, 1500, true); } step(1);
-    if (!d.passive && !d.waits && !P.dead && dist < (d.boss ? 10 : 6.8) && (d.boss || d.lvl * 2 + 6 > combatLvl()) && A.clear(e.x, e.z, hx, hz)) { e.state = 'fight'; e.path = []; if (d.boss) sfx('roar'); } return; }
+    if (!d.passive && !d.waits && !P.dead && !(e.calm > G.time) && dist < (d.boss ? 10 : 6.8) && (d.boss || d.lvl * 2 + 6 > combatLvl()) && A.clear(e.x, e.z, hx, hz)) { e.state = 'fight'; e.path = []; if (d.boss) sfx('roar'); } return; }
   if (e.state === 'back') { e.hp = Math.min(e.max, e.hp + e.max * TICK * .5); if (!e.path.length) { if (Math.hypot(e.x - e.hx, e.z - e.hz) < 1.5) { e.state = 'idle'; return; } e.path = A.path(e.x, e.z, e.hx, e.hz, 60000, true); if (!e.path.length) { e.x = e.hx; e.z = e.hz; } } step(3); return; }
   if (P.dead || Math.hypot(e.x - e.hx, e.z - e.hz) > (d.boss ? 42 : 22) || dist > (d.boss ? 27 : 20)) { e.state = 'back'; e.path = []; e.act = -1; return; }
   e.cool = Math.max(0, (e.cool || 0) - 1); if (e.act >= 0) return;
