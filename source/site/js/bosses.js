@@ -42,20 +42,20 @@ function updateZones(dt) {
     const s = zones[i], e = s.from; if (s.gone || e.dead || e.area !== G.area) { endZone(s); zones.splice(i, 1); continue; }
     if (s.wait > 0) { s.wait -= dt; continue; } if (!s.ms) { if (s.follow) { s.x = P.x; s.z = P.z; } drawZone(s); } s.at += dt; const f = s.t ? clamp(s.at / s.t, .01, 1) : 1;
     if (s.follow) { s.x = P.x; s.z = P.z; for (const m of s.ms) m.position.set(P.x, over === G.area ? P.y - over.y(P.x, P.z) : 0, P.z); }
-    if (s.v) { s.x += Math.sin(s.va) * s.v * dt; s.z += Math.cos(s.va) * s.v * dt; const y = e.area.y(s.x, s.z); s.ball.position.set(s.x, y, s.z); s.ball.rotation.y += dt * 4; for (const m of s.ms) m.position.set(s.x, y - e.area.y(s.x - 0, s.z) + .02, s.z); if (e.area === over) for (const m of s.ms) { if (s.y0 === undefined) s.y0 = m.geometry.attributes.position.getY(0) - .13; m.position.y = y - s.y0; } if (!P.dead && Math.hypot(P.x - s.x, P.z - s.z) < s.r) { hurtHero(s.dmg, e, null, true); s.hit?.(); burst(s.x, y + 1, s.z, s.c || ZR, 14, 4); s.gone = 1; } if (s.at > s.life) s.gone = 1; continue; }
+    if (s.v) { s.x += Math.sin(s.va) * s.v * dt; s.z += Math.cos(s.va) * s.v * dt; const y = e.area.y(s.x, s.z); s.ball.position.set(s.x, y, s.z); s.ball.rotation.y += dt * 4; for (const m of s.ms) m.position.set(s.x, y - e.area.y(s.x - 0, s.z) + .02, s.z); if (e.area === over) for (const m of s.ms) { if (s.y0 === undefined) s.y0 = m.geometry.attributes.position.getY(0) - .13; m.position.y = y - s.y0; } if (!P.dead && Math.hypot(P.x - s.x, P.z - s.z) < s.r) { hurtHero(s.dmg, e, null, s.mv || true); s.hit?.(); burst(s.x, y + 1, s.z, s.c || ZR, 14, 4); s.gone = 1; } if (s.at > s.life) s.gone = 1; continue; }
     if (!s.live) {
       for (const m of s.ms) if (m.grow) m.scale.set(f, 1, f); if (s.pulse) s.pulse.material.opacity = .14 + f * .36; if (s.at < s.t) continue;
       if (s.follow) { s.done?.(s.x, s.z); s.gone = 1; continue; }
-      if (s.dmg0 !== 0) { const near = Math.hypot(P.x - s.x, P.z - s.z) < 26; if (near) { boomZone(s); if (!calm) cam.shake = Math.max(cam.shake, s.quiet ? .15 : .42); } if (!P.dead && inZone(s, P.x, P.z)) { hurtHero(s.dmg, e, s.how, true); s.hit?.(); } } s.done?.(s.x, s.z);
+      if (s.dmg0 !== 0) { const near = Math.hypot(P.x - s.x, P.z - s.z) < 26; if (near) { boomZone(s); if (!calm) cam.shake = Math.max(cam.shake, s.quiet ? .15 : .42); } if (!P.dead && inZone(s, P.x, P.z)) { hurtHero(s.dmg, e, s.how, s.mv || true); s.hit?.(); } } s.done?.(s.x, s.z);
       if (s.life) { s.live = 1; s.at = 0; s.tk = .6; for (const m of s.ms) if (m.grow) m.visible = false; else if (m.material.opacity < .5) m.material.opacity = .34; } else s.gone = 1; continue;
     }
-    if ((s.tk -= dt) <= 0) { s.tk = .6; if (!P.dead && inZone(s, P.x, P.z)) { hurtHero(s.dot, e, null, true); s.hit?.(); } burst(s.x + rr(-1, 1) * s.r * .6, e.area.y(s.x, s.z) + .2, s.z + rr(-1, 1) * s.r * .6, s.c || ZR, 2, 1.6); } if (s.at > s.life) s.gone = 1;
+    if ((s.tk -= dt) <= 0) { s.tk = .6; if (!P.dead && inZone(s, P.x, P.z)) { hurtHero(s.dot, e, null, s.mv || true); s.hit?.(); } burst(s.x + rr(-1, 1) * s.r * .6, e.area.y(s.x, s.z) + .2, s.z + rr(-1, 1) * s.r * .6, s.c || ZR, 2, 1.6); } if (s.at > s.life) s.gone = 1;
   }
 }
 function boomZone(s) { const y = s.from.area.y(s.x, s.z), c = s.boom || '#cbb89a'; if (!s.quiet) sfx('slam'); const p = (x, z, n) => burst(x, y + .2, z, c, n, 5); if (s.sh === 'line') for (let k = 0; k < 5; k++) p(s.x + Math.sin(s.a) * s.len * (k + .5) / 5, s.z + Math.cos(s.a) * s.len * (k + .5) / 5, 5); else if (s.sh === 'cone') for (let k = 0; k < 5; k++) { const a = s.a + s.half * (k / 2 - 1) * .8; p(s.x + Math.sin(a) * s.r * .65, s.z + Math.cos(a) * s.r * .65, 5); } else if (s.sh === 'circle') p(s.x, s.z, 18); else for (let k = 0; k < 10; k++) { const a = k * .628, r = ((s.r0 || 2) + s.r) / 2; p(s.x + Math.sin(a) * r, s.z + Math.cos(a) * r, 4); } }
 
 // ---------- the pieces that attacks are made of. C: who, where, and how hard ----------
-const zone = (C, sh, x, z, o) => { const s = { sh, x, z, from: C.e, wait: 0, t: C.t, at: 0, ...o }; s.dmg0 = o.k; s.dmg = C.D * (o.k ?? 1); s.dot = C.D * (o.dot ?? .16); zones.push(s); return s; };
+const zone = (C, sh, x, z, o) => { const s = { sh, x, z, from: C.e, mv: C.mv, wait: 0, t: C.t, at: 0, ...o }; s.dmg0 = o.k; s.dmg = C.D * (o.k ?? 1); s.dot = C.D * (o.dot ?? .16); zones.push(s); return s; };
 const circ = (C, x, z, r, o = {}) => zone(C, 'circle', x, z, { r, ...o }), donut = (C, x, z, r0, r, o = {}) => zone(C, 'donut', x, z, { r0, r, ...o }), line = (C, x, z, a, len, w, o = {}) => zone(C, 'line', x, z, { a, len, w, ...o }), fan = (C, x, z, a, r, half, o = {}) => zone(C, 'cone', x, z, { a, r, half, ...o });
 const pool = (C, x, z, r, life, c, o = {}) => circ(C, x, z, r, { life, c, k: .5, ...o });
 const orb = (C, x, z, a, v, o = {}) => zone(C, 'circle', x, z, { r: .85, v, va: a, t: 0, life: 14 / v, k: .6, ...o });
@@ -73,7 +73,7 @@ function jump(C, x, z, wait, dur, h = 6) { // the boss leaps, dashes or flies to
 }
 function vanish(C, t, how) { C.e.away = t; C.e.awayHow = how; C.e.steps = null; C.e.path = []; burst(C.e.x, C.e.y + .5, C.e.z, how === 'dig' ? '#a8865a' : '#e8f4ff', 40, 6); }
 function adds(C, kind, n, o = {}) { // each player nearby gets their own helpers to deal with
-  const e = C.e; if (!closeBy(e)) return []; const old = e.area.ents.filter(m => m.minion && m.boss === e && !m.dead).length, out = []; for (let i = 0; i < Math.min(n, 5 - old); i++) { const a = i / n * 6.283 + C.r() * 2, [, x, z] = reachOf(e.area, e.x, e.z, a, 5), m = addMob(kind, e.area, x, z, { minion: true, state: 'fight' }); m.boss = e; if (m.d.raid) m.d = vD(kind, RAID.lvl); m.max = m.hp = Math.max(8, Math.round(m.d.hp * (o.hp || .5))); burst(x, e.y + 1, z, o.c || '#7fdcff', 18, 4); out.push(m); } actT = 0; if (o.ward && out.length) { e.wards = out; e.wardT = 30; } return out;
+  const e = C.e; if (!closeBy(e)) return []; const old = e.area.ents.filter(m => m.minion && m.boss === e && !m.dead).length, out = []; for (let i = 0; i < Math.min(n, 5 - old); i++) { const a = i / n * 6.283 + C.r() * 2, [, x, z] = reachOf(e.area, e.x, e.z, a, 5), m = addMob(kind, e.area, x, z, { minion: true, state: 'fight' }); m.boss = e; if (m.d.raid) m.d = vD(kind, RAID.lvl); m.max = m.hp = Math.max(8, Math.round(m.d.hp * (o.hp || .5))); burst(x, e.y + 1, z, o.c || '#7fdcff', 18, 4); out.push(m); } actT = 0; caHelp(e, out); if (o.ward && out.length) { e.wards = out; e.wardT = 30; } return out;
 }
 const swap = (C, style, t, o = {}) => { C.e.sty = { style, t, range: style === 'melee' ? 3.2 : 9, bolt: '#fff', ...o }; }, mirror = (C, wait, t) => later(C, wait, () => { C.e.mirror = t; sfx('equip'); });
 const hold2 = t => { P.held = G.time + t; P.steps = null; P.path = []; }, slowMe = t => { P.slowT = G.time + t; }, drain = n => { G.faith = Math.max(0, G.faith - n); };
@@ -203,7 +203,7 @@ const lvlMix = (e, a, b) => lerp(a, b, clamp((e.d.lvl - 14) / 91, 0, 1));
 const furious = e => e.hp < e.max * .3;
 function bossCast(e, i, X, B, seed, own) { // the same numbers give every player the same attack
   const m = FIGHTS[e.kind]?.[i]; if (!m) return; let s = seed % 2147483646 + 1; const r = () => (s = s * 16807 % 2147483647) / 2147483647; r();
-  m.go({ e, X, B, a: Math.atan2(X[0] - B[0], X[1] - B[1]), r, own, t: lvlMix(e, 2.5, 1.95), D: e.d.slam[2] * lvlMix(e, 1, 2.7) }); e.cast = { n: m.n, h: m.h, t: Math.max(3, (m.busy || 0) * .7) }; e.act = 0; e.big = true; if (closeBy(e, 40)) sfx('roar');
+  caCast(e, m); m.go({ e, mv: m.n, X, B, a: Math.atan2(X[0] - B[0], X[1] - B[1]), r, own, t: lvlMix(e, 2.5, 1.95), D: e.d.slam[2] * lvlMix(e, 1, 2.7) }); e.cast = { n: m.n, h: m.h, t: Math.max(3, (m.busy || 0) * .7) }; e.act = 0; e.big = true; if (closeBy(e, 40)) sfx('roar');
 }
 function bossThink(e, dist, hx, hz) { // true when it starts something
   const F = FIGHTS[e.kind], f = e.hp / e.max; if (!e.ft) { e.ft = { bag: [], last: -1 }; e.slamT = 2.4; } e.done ||= {}; if (dist > 16 || e.away > 0 || e.leap) return false; let i = -1, key = '';
@@ -227,7 +227,7 @@ function resetBoss(e) { clearZones(e); for (const m of e.area.ents) if (m.minion
 function strikeFoe(e, v, h) { // your hit, after armour, shields and mirrors
   if (e.frozen) { if (!(e.told > G.time)) { e.told = G.time + 8; log('He is frozen solid. Light all four braziers first!', '#8fd0ff'); } floater(e, 'frozen', 'miss'); return -1; } if (hasFx('giant')) v *= 1 + .35 * clamp((e.d.lvl - 40) / 65, 0, 1); if (hasFx('finish') && e.hp < e.max / 3) v *= 1.3;
   if (e.away > 0) { floater(e, 'out of reach', 'miss'); return -1; } if (guarded(e)) { if (!(e.told > G.time)) { e.told = G.time + 9; log(`${e.name} is shielded. Defeat the helpers first!`, '#8fd0ff'); } v *= .2; }
-  if (e.mirror > 0) { v *= .3; hurtHero(e.d.slam[2] * .3, e, null, true); if (!(e.told > G.time)) { e.told = G.time + 6; log(`Your hits come back at you. Stop attacking ${e.name}!`, '#ffb08f'); } }
+  if (e.mirror > 0) { v *= .3; hurtHero(e.d.slam[2] * .3, e, null, 'mirror'); if (!(e.told > G.time)) { e.told = G.time + 6; log(`Your hits come back at you. Stop attacking ${e.name}!`, '#ffb08f'); } }
   const q = foeMult(e.kind, h); if (q < 1 && e.d.boss && !(e.told2 > G.time)) { e.told2 = G.time + 60; log(`${e.name} is tough against ${HURT[h][0].toLowerCase()}. Try ${FOE[e.kind].weak.map(w => HURT[w][0].toLowerCase()).join(' or ')}.`, '#ffe08a'); } return v * q * (e.d.boss ? bossDmg() : 1);
 }
 

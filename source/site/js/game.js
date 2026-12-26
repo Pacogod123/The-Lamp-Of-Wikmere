@@ -223,7 +223,7 @@ function killMob(e, theirs, by) {
 }
 function hurtHero(v, from, how, spec) {
   if (P.dead) return; const n = Math.max(1, Math.round(v * rr(.8, 1.15) * 48 / (48 + stats().def) * guardMult(how, from) * (from?.weak > G.time ? from.weakBy : 1) * (praying('skin3') ? .76 : praying('skin2') ? .84 : praying('skin1') ? .92 : 1) * (praying('lamp') ? .85 : praying('dawn') ? .9 : 1) * (buffed('aegis') ? .62 : buffed('ward') ? .7 : buffed('stone') ? .8 : 1) * (hasFx('guard') ? .88 : 1)));
-  caHurt(from, n, spec); if (how === 'melee' && from?.type === 'mob' && !from.dead && hasFx('thorns')) { const t = Math.min(from.hp, Math.max(1, Math.round(n * .4))); NET.hit(from, t); from.hp -= t; from.seen = G.time; floater(from, t, 'hit'); if (from.hp <= 0) killMob(from); }
+  caHurt(from, n, spec, how); if (how === 'melee' && from?.type === 'mob' && !from.dead && hasFx('thorns')) { const t = Math.min(from.hp, Math.max(1, Math.round(n * .4))); NET.hit(from, t); from.hp -= t; from.seen = G.time; floater(from, t, 'hit'); if (from.hp <= 0) killMob(from); }
   G.hp -= n; P.hurtT = 0; P.flash = .14; floater(P, n, 'ouch'); sfx('ouch'); if (!calm) cam.shake = Math.max(cam.shake, .2); hurtFlash();
   if (G.hp <= 0 && hasFx('phoenix') && !(G.phx > 0)) { G.phx = 300; G.hp = Math.round(stats().max * .5); banner('The Last Light flares', 'It saves you, this once'); sfx('lamp'); burst(P.x, P.y + 1, P.z, '#ffe9a0', 70, 8); changed(); }
   if (G.hp <= 0 && praying('second') && G.faith >= 1) { G.hp = Math.round(stats().max * .25); G.faith = 0; G.pray = []; banner('Second chance', 'Your prayers held, just this once'); sfx('lamp'); burst(P.x, P.y + 1, P.z, '#fff3c4', 50, 6); changed(); }
@@ -405,7 +405,7 @@ function plant(e, seed) { if (L('farm') < SEEDS[seed].lvl || !take(seed, 1)) ret
 function tryBuild() { const h = HOUSE[G.house]; if (!h || L('build') < h.lvl || !haveAll(h.need, 0)) return; payAll(h.need, 0); if (G.area === homeA) setTimeout(homeDraw, 0); G.house++; addSkill('build', h.xp); sfx('forge'); showHouse(); burst(-24, 2, -14, '#ffe08a', 40, 7); banner(h.n, 'Your house is growing'); save(); }
 function updateWorld(dt) { // slow checks: fires burning out, places discovered, crops growing
   for (let i = fires.length - 1; i >= 0; i--) { const f = fires[i]; f.t -= dt; if (f.t < 0) { over.root.remove(f.o); over.ents.splice(over.ents.indexOf(f.e), 1); over.lamps.splice(over.lamps.indexOf(f.lamp), 1); fires.splice(i, 1); actT = 0; } }
-  P.slowT = (P.slowT || 0) - dt; if (P.slowT > 0) return; P.slowT = .5; if (G.area !== over || !G.started) return;
+  P.lookT = (P.lookT || 0) - dt; if (P.lookT > 0) return; P.lookT = .5; if (G.area !== over || !G.started) return;
   for (const [n, x, z, xp] of PLACES) if (!G.found[n] && Math.hypot(P.x - x, P.z - z) < 13) { G.found[n] = 1; if (n !== 'Wickmere') banner(n, 'New place discovered'); addSkill('explore', xp); }
   const r = regionAt(P.x, P.z); if (r !== P.region) { if (P.region) log(`You are entering ${/^(Sunscar|Salt|Gold|Mire)/.test(r) ? 'the ' : ''}${r.replace(/^The/, 'the')}.`, '#cdbcc9'); P.region = r; } plotObjs.forEach((o, i) => { const p = G.plots[i], k = p ? p.seed + (ripe(i) >= 1 ? 3 : 1 + Math.floor(ripe(i) * 2)) : ''; if (o.k !== k) { o.k = k; o.g.clear(); if (p) o.g.add(cropMesh(p.seed, ripe(i))); } });
 }
