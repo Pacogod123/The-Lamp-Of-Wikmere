@@ -8,7 +8,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, .3,
 const cam = { yaw: .45, pitch: .82, dist: 17, x: 0, z: 26, y: 1, shake: 0 };
 
 const G = { me: MEBASE.slice(), started: false, paused: true, area: over, stage: 0, side: {}, qk: {}, qs: {}, cdq: {}, kills: {}, flags: {}, hp: 60, coins: 150, bag: [], bank: [], bankCoins: 0, gear: {}, skills: Object.fromEntries(SK.map(k => [k, 0])), style: 'all', spell: 0, pray: [], quick: [], faith: 12, energy: 100, run: true, wps: [], track: null, best: {}, log: {}, ldry: {}, gifts: 0, name: '', look: 0, mapOpt: {}, mini: 1, focus: 'main', tut: null, tags: true, plots: {}, house: 0, found: {}, bounty: null, treasure: null, offers: [], market: {}, news: '', earned: 0, buff: {}, cd: {}, gmk: {}, dry: {}, rares: {}, tries: {}, time: 0, playtime: 0 };
-const BAG = 28, BANK = 180;
+const BAG = 28, BANK = 1200;
 
 // ---------- lights ----------
 const hemi = new THREE.HemisphereLight('#fff', '#888', 1), sun = new THREE.DirectionalLight('#fff', 1);
@@ -30,7 +30,7 @@ const MOOD = {
 };
 scene.fog = new THREE.Fog('#000', 30, 90); scene.background = new THREE.Color('#000');
 const mood = { lamp: 1, dir: new V3(...MOOD.dusk.dir) };
-const moodKey = () => G.area === barrow ? 'barrow' : G.area === hollow ? 'hollow' : G.area === vault ? 'vault' : G.area === deep ? deepAt(P.x) : REG[landAt(P.x, P.z)].mood || (G.stage >= 10 ? 'dawn' : 'dusk');
+const moodKey = () => G.area === barrow ? 'barrow' : G.area === hollow ? 'hollow' : G.area === vault ? 'vault' : G.area === deep ? deepAt(P.x) : G.area === homeA ? 'home' : REG[landAt(P.x, P.z)].mood || (G.stage >= 10 ? 'dawn' : 'dusk');
 function blendMood(t) {
   const m = MOOD[moodKey()], C = c => new THREE.Color(c);
   scene.background.lerp(C(m.sky), t); scene.fog.color.copy(scene.background); scene.fog.near = lerp(scene.fog.near, m.near, t); scene.fog.far = lerp(scene.fog.far, m.far, t);
@@ -101,6 +101,7 @@ const count = id => G.bag.reduce((n, s) => n + (s.id === id ? s.n : 0), 0);
 const room = id => { const m = ITEMS[id].stack; return G.bag.reduce((n, s) => n + (s.id === id ? Math.max(0, m - s.n) : 0), 0) + Math.max(0, (ITEMS[id].quest ? BAG + 2 : BAG) - G.bag.length) * m; };
 function gain(what, n = 1, quiet) {
   if (typeof what === 'object') { if (G.bag.length >= BAG) { dropLoot(P.x + rr(-1, 1), P.z + 1, { gear: what }); log('Your bag is full, so it fell on the ground.', '#ffb08f'); return false; } G.bag.push({ gear: what }); if (!quiet) log(`You got: ${what.name}`, RARITY[what.rarity].c); }
+  else if (pouchCatch(what, n)) { if (!quiet) log(`You got: ${ITEMS[what].name}${n > 1 ? ' x' + n : ''}, in your pouch`); }
   else { const fit = Math.min(n, room(what)), m = ITEMS[what].stack; let left = fit; for (const s of G.bag) if (s.id === what && left && s.n < m) { const k = Math.min(left, m - s.n); s.n += k; left -= k; } while (left > 0) { const k = Math.min(left, m); G.bag.push({ id: what, n: k }); left -= k; }
     if (fit && !quiet) log(`You got: ${ITEMS[what].name}${fit > 1 ? ' x' + fit : ''}`); if (fit < n) { dropLoot(P.x + rr(-1, 1), P.z + 1, { id: what, n: n - fit }); log('Your bag is full, so some fell on the ground.', '#ffb08f'); } }
   if (!quiet) sfx('pickup'); changed(); return true;
@@ -109,16 +110,16 @@ function take(id, n) { if (count(id) < n) return false; for (let i = G.bag.lengt
 function useSlot(i) {
   const s = G.bag[i]; if (!s) return; if (aimSpell && aimBag(i)) return;
   if (s.gear) { const g = s.gear, [k, l] = gearReq(g), old = G.gear[g.slot]; if (L(k) < l) return log(`You need ${SKILLS[k].n} level ${l} to use that.`, '#ffb08f'); G.gear[g.slot] = g; if (old) G.bag[i] = { gear: old }; else G.bag.splice(i, 1); G.hp = Math.min(G.hp, stats().max); dressHero(); sfx('equip'); changed(); return; }
-  const t = ITEMS[s.id]; if (t.heal) return drink(s.id); if (t.buff) { take(s.id, 1); G.buff[t.buff] = t.sec || 180; if (t.also) G.buff[t.also] = t.sec; sfx('drink'); P.m.sipT = .8; burst(P.x, P.y + 1, P.z, '#ffe08a', 14, 2); return log(`${t.name}: ${t.desc}`); }
-  if (t.sip) { if (G.cd.potion > 0) return log('Wait a moment before the next one.'); take(s.id, 1); G.cd.potion = 1.8; sfx('drink'); P.m.sipT = .8; if (t.sip === 'energy') G.energy = 100; else G.faith = Math.min(faithMax(), G.faith + (t.much || 25)); return log(t.sip === 'energy' ? 'Your legs feel fresh again.' : 'You feel your prayers grow stronger.'); }
+  const t = ITEMS[s.id]; if (t.heal) return drink(s.id); if (t.buff) { caAte(); take(s.id, 1); G.buff[t.buff] = t.sec || 180; if (t.also) G.buff[t.also] = t.sec; sfx('drink'); P.m.sipT = .8; burst(P.x, P.y + 1, P.z, '#ffe08a', 14, 2); return log(`${t.name}: ${t.desc}`); }
+  if (t.sip) { if (G.cd.potion > 0) return log('Wait a moment before the next one.'); caAte(); take(s.id, 1); G.cd.potion = 1.8; sfx('drink'); P.m.sipT = .8; if (t.sip === 'energy') G.energy = 100; else G.faith = Math.min(faithMax(), G.faith + (t.much || 25)); return log(t.sip === 'energy' ? 'Your legs feel fresh again.' : 'You feel your prayers grow stronger.'); }
   if (s.id === 'horn') return useHorn(); if (s.id === 'waystone') return useStone();
   if (t.bury) { if (P.job) return; handsFree(); P.job = { act: 'bury', t: 0, dur: 2 * TICK - .05, loops: 2, at: 2, fn() { } }; take(s.id, 1); sfx('dig'); addSkill('devo', t.bury * (won('bones') && ents.here.some(e => e.name === 'Shrine' && Math.hypot(e.x - P.x, e.z - P.z) < 9) ? 1.5 : 1)); tally('bury'); logRoll('devo', 160); burst(P.x, P.y + .2, P.z, '#8a6a4a', 8, 2); G.faith = Math.min(faithMax(), G.faith + 1); return; }
-  if (t.box) return openBox(s.id); if (t.fire) return lightFire(s.id); if (s.id === 'map') return readMap(); if (SEEDS[s.id]) return log('Click a farm plot to plant seeds.'); log(t.desc);
+  if (t.box) return openBox(s.id); if (t.pouch) return openPanel === 'pouch' ? null : show('pouch'); if (t.fire) return lightFire(s.id); if (s.id === 'map') return readMap(); if (SEEDS[s.id]) return log('Click a farm plot to plant seeds.'); log(t.desc);
 }
 function unequip(slot) { const g = G.gear[slot]; if (!g) return; if (G.bag.length >= BAG) return log('Your bag is full.', '#ffb08f'); delete G.gear[slot]; G.bag.push({ gear: g }); G.hp = Math.min(G.hp, stats().max); dressHero(); sfx('equip'); changed(); }
 function drink(id) {
   if (G.cd.potion > 0) return log('Wait a moment before the next one.'); const t = ITEMS[id]; if (G.hp >= stats().max && !(t.pep && G.energy < 95)) return log('You are already at full health.');
-  if (!take(id, 1)) return; heal(t.heal); if (t.pep) G.energy = Math.min(100, G.energy + t.pep); if (t.bless) G.faith = Math.min(faithMax(), G.faith + t.bless); G.cd.potion = 1.8; P.cool = Math.max(P.cool, 3); sfx('drink'); P.m.sipT = .8; burst(P.x, P.y + 1, P.z, '#ff8f8f', 12, 2);
+  if (!take(id, 1)) return; caAte(); heal(t.heal); if (t.pep) G.energy = Math.min(100, G.energy + t.pep); if (t.bless) G.faith = Math.min(faithMax(), G.faith + t.bless); G.cd.potion = 1.8; P.cool = Math.max(P.cool, 3); sfx('drink'); P.m.sipT = .8; burst(P.x, P.y + 1, P.z, '#ff8f8f', 12, 2);
 }
 const HEALS = Object.keys(ITEMS).filter(k => ITEMS[k].heal).sort((a, b) => ITEMS[a].heal - ITEMS[b].heal), foodCount = () => HEALS.reduce((n, k) => n + count(k), 0);
 const quickPotion = () => { const id = HEALS.filter(count); if (!id.length) return log('You have nothing to drink or eat. Cook some food, or buy potions from Odo.'); const miss = stats().max - G.hp; drink(id.find(k => ITEMS[k].heal >= miss * .8) || id[id.length - 1]); };
@@ -126,7 +127,7 @@ function heal(v) { const m = stats().max, d = Math.min(v, m - G.hp); if (d >= 1)
 
 // ---------- experience and story ----------
 function addSkill(k, v) {
-  v = Math.round(v); const a = L(k), max = stats().max; G.skills[k] += v; const b = L(k); if (v > 0) xpNow[k] = (xpNow[k] || 0) + v; G.last = k;
+  v = Math.round(v * (guildXp(k) + homeBoost(k))); const a = L(k), max = stats().max; G.skills[k] += v; const b = L(k); if (v > 0) xpNow[k] = (xpNow[k] || 0) + v; G.last = k;
   if (b > a) { if (k === 'hp') G.hp += stats().max - max; const u = unlocks(k).filter(x => x[0] > a && x[0] <= b).map(x => x[1]); sfx('level'); burst(P.x, P.y + 1, P.z, '#ffe08a', 30, 5); banner(`${SKILLS[k].n} level ${b}`, u.length ? 'New: ' + u.slice(0, 2).join(', ') : ''); log(`${SKILLS[k].n} is now level ${b}.`, '#ffe08a'); }
   changed();
 }
@@ -145,7 +146,7 @@ let bitN = 0; const _o = new THREE.Object3D(), _c = new THREE.Color();
 function burst(x, y, z, color, n = 10, power = 3) { for (let i = 0; i < n; i++) { const b = bits[bitN]; Object.assign(b, { x, y, z, vx: rr(-1, 1) * power, vy: rr(.3, 1.2) * power, vz: rr(-1, 1) * power, t: rr(.4, .9), s: rr(.6, 1.5) }); bitMesh.setColorAt(bitN, _c.set(color)); bitN = (bitN + 1) % BITS; } bitMesh.instanceColor.needsUpdate = true; }
 function updateBits(dt) { bits.forEach((b, i) => { if (b.t > 0) { b.t -= dt; b.vy -= 9 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; } _o.position.set(b.x || 0, b.y || -50, b.z || 0); _o.rotation.set(b.t * 9, b.t * 7, 0); _o.scale.setScalar(b.t > 0 ? b.s * Math.min(1, b.t * 3) : 0); _o.updateMatrix(); bitMesh.setMatrixAt(i, _o.matrix); }); bitMesh.instanceMatrix.needsUpdate = true; }
 const flat = (r0, r1, c, o = .9, top = true) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: !top })); m.rotation.x = -Math.PI / 2; m.renderOrder = 5; m.visible = false; scene.add(m); return m; };
-const targetRing = flat(.86, 1, '#ff5a48', .9, false), moveRing = flat(.3, .42, '#ffe08a'), hoverRing = flat(.9, 1, '#ffffff', .55, false);
+const targetRing = flat(.84, 1, '#ff5a48', .95, false), clickRing = flat(.8, 1, '#ffe08a', .95, false), hoverRing = flat(.9, 1, '#ffffff', .55, false);
 const marker = mesh([gem(.24, '#ffd45a', 0, 0, 0, 0, 0, 0, 1, 1.5, 1)], true); scene.add(marker);
 const beacon = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 46, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#7fe8ff', transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide, fog: false })); beacon.geometry.translate(0, 23, 0); beacon.visible = false; scene.add(beacon);
 const _gt = {}, guardIcon = () => G.pray.find(id => PRAY[id]?.grp === 'guard'); // the symbol that floats above someone using a protection prayer
@@ -156,7 +157,7 @@ const slams = [];
 function slam(x, z, r, delay, dmg, from) { const a = flat(r - .14, r, '#ff4a3a'), b = flat(0, r, '#ff4a3a', .32); a.position.set(x, G.area.y(x, z) + .12, z); b.position.copy(a.position); a.visible = b.visible = true; slams.push({ x, z, r, t: 0, delay, dmg, a, b, from }); }
 function updateSlams(dt) {
   for (let i = slams.length - 1; i >= 0; i--) { const s = slams[i]; s.t += dt; s.b.scale.setScalar(clamp(s.t / s.delay, .01, 1)); if (s.t < s.delay && !s.from.dead) continue;
-    scene.remove(s.a, s.b); slams.splice(i, 1); if (s.from.dead) continue; burst(s.x, s.a.position.y, s.z, '#cbb89a', 26, 5); sfx('slam'); cam.shake = .5; if (Math.hypot(P.x - s.x, P.z - s.z) < s.r) hurtHero(s.dmg, s.from); }
+    scene.remove(s.a, s.b); slams.splice(i, 1); if (s.from.dead) continue; burst(s.x, s.a.position.y, s.z, '#cbb89a', 26, 5); sfx('slam'); cam.shake = .5; if (Math.hypot(P.x - s.x, P.z - s.z) < s.r) hurtHero(s.dmg, s.from, null, true); }
 }
 const loot = [];
 // Things on the ground: they lie where they fall, matching items join into one stack, and you pick them up yourself.
@@ -196,12 +197,12 @@ const shots = [];
 function shoot(from, e, color, big, fn, rot = P.rot) { const m = color ? mesh([gem(big ? .3 : .2, color), gem(big ? .16 : .1, '#fff')], true) : mesh([cyl(.02, .02, .9, 4, '#a8763f', 0, 0, 0, HP2), cone(.05, .16, 4, '#d3dbe2', 0, 0, .5, HP2), box(.12, .02, .2, '#f1e6cd', 0, 0, -.4)]); m.position.set(from.x + Math.sin(rot) * .5, from.y + Math.max(1, (from.h || 1.9) * .68), from.z + Math.cos(rot) * .5); scene.add(m); shots.push({ m, e, fn, color, t: 0 }); }
 function updateShots(dt) { for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i], q = s.m.position, dx = s.e.x - q.x, dy = s.e.y + s.e.h * .55 - q.y, dz = s.e.z - q.z, d = Math.hypot(dx, dy, dz), st = 24 * dt; s.t += dt; if (d < st + .2 || s.t > 2 || (s.e.area && s.e.area !== G.area)) { scene.remove(s.m); s.m.traverse(o => o.geometry?.dispose()); shots.splice(i, 1); if (!s.e.dead && (!s.e.area || s.e.area === G.area)) s.fn(); continue; } q.x += dx / d * st; q.y += dy / d * st; q.z += dz / d * st; s.m.lookAt(s.e.x, s.e.y + s.e.h * .55, s.e.z); if (s.color && Math.random() < .5) burst(q.x, q.y, q.z, s.color, 1, .5); } }
 function hitMob(e, mult = 1, extra) { // extra: a second strike or a spark from a mega rare, which cannot set off another
-  if (e.dead) return; const s = stats(); if (!extra && hasFx('starfall') && Math.random() < 1 / 7) { mult *= 2.5; burst(e.x, e.y + 4, e.z, '#c8f4ff', 40, 9); burst(e.x, e.y + 1, e.z, '#ffffff', 24, 6); sfx('zap'); } e.seen = G.time; if (e.state !== 'fight') { e.state = 'fight'; ents.here.forEach(o => { if (o.type === 'mob' && o !== e && o.kind === e.kind && !o.dead && !o.d.passive && Math.hypot(o.x - e.x, o.z - e.z) < 5) o.state = 'fight'; }); }
+  if (e.dead) return; caHit(e); const s = stats(); if (!extra && hasFx('starfall') && Math.random() < 1 / 7) { mult *= 2.5; burst(e.x, e.y + 4, e.z, '#c8f4ff', 40, 9); burst(e.x, e.y + 1, e.z, '#ffffff', 24, 6); sfx('zap'); } e.seen = G.time; if (e.state !== 'fight') { e.state = 'fight'; ents.here.forEach(o => { if (o.type === 'mob' && o !== e && o.kind === e.kind && !o.dead && !o.d.passive && !o.d.waits && Math.hypot(o.x - e.x, o.z - e.z) < 5) o.state = 'fight'; }); }
   if (!hasFx('pierce') && Math.random() > clamp(.86 + (s.acc - e.d.lvl) * .012, .45, .98)) { floater(e, 'miss', 'miss'); return sfx('swing'); }
   const crit = Math.random() * 100 < s.crit, hurtBy = myHurt(), v0 = strikeFoe(e, s.dmg * mult * rr(.8, 1.2) * (crit ? 1.8 : 1), hurtBy); if (v0 < 0) return; const v = Math.max(1, Math.round(v0)), real = Math.min(v, e.hp), fits = foeMult(e.kind, hurtBy);
   NET.hit(e, real); e.hp -= v; e.flash = .14; floater(e, v, (crit ? 'crit' : 'hit') + (fits > 1 ? ' weak' : fits < 1 ? ' tough' : '')); burst(e.x, e.y + e.h * .6, e.z, e.kind === 'skeleton' || e.kind === 'king' ? '#e8e0c8' : e.kind === 'wight' ? '#8fe8ff' : e.kind === 'golem' ? '#d3ab6d' : e.kind === 'treant' ? '#6fae52' : '#e2584a', crit ? 14 : 7, 3); sfx(crit ? 'crit' : 'hit');
   const back = s.leech * 2 + real * ((hasFx('drain') ? .08 : 0) + (buffed('blood') ? .1 : 0)); if (back >= 1) heal(back); if (crit && !calm) cam.shake = Math.max(cam.shake, .18);
-  train(real, e.d.lvl);
+  train(real * (e.d.still ? .35 : 1), e.d.lvl);
   if (e.hp <= 0) killMob(e); if (extra) return;
   if (hasFx('chain')) ents.here.filter(o => o !== e && o.type === 'mob' && !o.dead && !o.d.passive && Math.hypot(o.x - e.x, o.z - e.z) < 5).slice(0, 3).forEach(o => { burst(o.x, o.y + 1, o.z, UNIQ[G.gear.weapon.q].c, 8, 3); hitMob(o, mult * .5, true); });
   if (!e.dead && hasFx('twin') && Math.random() < .25) hitMob(e, mult * .7, true);
@@ -211,18 +212,18 @@ function dropRare(e) { // the big one: every boss with a mega rare has its own
   G.dry[e.kind] = 0; G.rares[id] = (G.rares[id] || 0) + 1; logAdd('u_' + id); const g = makeUnique(id); dropLoot(e.x, e.z + .5, { gear: g }); burst(e.x, e.y + 2, e.z, UNIQ[id].c, 90, 10); setTimeout(() => { banner(g.name, 'Mega rare drop!'); sfx('quest'); }, 1500); log(`Mega rare drop: ${g.name}!`, RARITY[4].c); NET.found(id);
 }
 function killMob(e, theirs, by) {
-  if (e.dead) return; NET.killed(e, theirs); const mine = !theirs || (e.mine || 0) > e.max * .04 || !!(by && inParty(by) && nearMate(by) && !P.dead && e.area === G.area); e.mine = 0; hollowKill(e); raidKill(e);
+  if (e.dead) return; const ca = e.ca; NET.killed(e, theirs); const mine = !theirs || (e.mine || 0) > e.max * .04 || !!(by && inParty(by) && nearMate(by) && !P.dead && e.area === G.area); e.mine = 0; hollowKill(e); raidKill(e);
   if (!mine) { e.dead = .001; e.hp = 0; e.act = -1; if (P.goal?.e === e) P.goal = null; return; }
-  const d = e.d; e.dead = .001; e.hp = 0; e.act = -1; G.kills[e.kind] = (G.kills[e.kind] || 0) + 1; sfx(d.boss ? 'bossdie' : 'die'); if (P.goal?.e === e) P.goal = null;
+  const d = e.d; e.dead = .001; e.hp = 0; e.act = -1; G.kills[e.kind] = (G.kills[e.kind] || 0) + 1; e.ca = ca; caKill(e); sfx(d.boss ? 'bossdie' : 'die'); if (P.goal?.e === e) P.goal = null;
   const lucky = praying('luck') && Math.random() < .2; if (lucky) { floater(P, 'Double drops!', 'crit'); }
-  if (!e.minion || Math.random() < .3) { for (const l of rollDrops(e.kind)) dropLoot(e.x + rr(-1, 1), e.z + rr(-1, 1), { ...l, ...(l.id ? { n: l.n * (lucky ? 2 : 1) } : { coins: l.coins * (lucky ? 2 : 1) }) }); const lu = buffed('luck'); if (Math.random() < d.gear[0] * (lu ? 1.5 : 1)) dropLoot(e.x + rr(-1, 1), e.z + rr(-1, 1), { gear: randomGear(d.gear[1], (d.gear[2] || 0) + (lu ? .06 : 0)) }); } dropRare(e); if (!e.minion) { tally('kill:' + e.kind); tally('any'); if (PETS[e.kind]) petRoll(e.kind, PETIN(e.kind)); else logRoll(e.kind); }
+  if (!e.minion || Math.random() < .3) { for (const l of rollDrops(e.kind)) dropLoot(e.x + rr(-1, 1), e.z + rr(-1, 1), { ...l, ...(l.id ? { n: l.n * (lucky ? 2 : 1) } : { coins: l.coins * (lucky ? 2 : 1) }) }); const lu = buffed('luck'); if (Math.random() < d.gear[0] * (lu ? 1.5 : 1)) dropLoot(e.x + rr(-1, 1), e.z + rr(-1, 1), { gear: randomGear(d.gear[1], (d.gear[2] || 0) + (lu ? .06 : 0)) }); } dropRare(e); if (!e.minion) { tally('kill:' + e.kind); tally('any'); tally(stats().style); if (PETS[e.kind]) petRoll(e.kind, PETIN(e.kind)); else logRoll(e.kind); }
   const b = G.bounty; if (b && b.mob === e.kind && b.done < b.n) { b.done++; addSkill('bounty', 8 + d.lvl * 2.2 + d.lvl * d.lvl * .1); if (b.done === b.n) log('Contract finished! Go back to the bounty captain for your pay.', '#ffe08a'); }
   if (G.stage === 4 && e.kind === 'wolf' && G.kills.wolf >= 4) advance(5, 20); if (G.stage === 6 && e.kind === 'gulp') dropLoot(e.x, e.z + 1, { id: 'key', n: 1 });
   if (FIGHTS[e.kind]) resetBoss(e); if (e.kind === 'king') { slams.forEach(s => { s.t = 99; }); if (G.stage === 7 || G.stage === 8) { G.stage = 8; dropLoot(e.x, e.z + 1.5, { id: 'ember', n: 1 }); } } if (d.boss) banner(`${d.name} is defeated`, ''); changed();
 }
-function hurtHero(v, from, how) {
+function hurtHero(v, from, how, spec) {
   if (P.dead) return; const n = Math.max(1, Math.round(v * rr(.8, 1.15) * 48 / (48 + stats().def) * guardMult(how, from) * (from?.weak > G.time ? from.weakBy : 1) * (praying('skin3') ? .76 : praying('skin2') ? .84 : praying('skin1') ? .92 : 1) * (praying('lamp') ? .85 : praying('dawn') ? .9 : 1) * (buffed('aegis') ? .62 : buffed('ward') ? .7 : buffed('stone') ? .8 : 1) * (hasFx('guard') ? .88 : 1)));
-  if (how === 'melee' && from?.type === 'mob' && !from.dead && hasFx('thorns')) { const t = Math.min(from.hp, Math.max(1, Math.round(n * .4))); NET.hit(from, t); from.hp -= t; from.seen = G.time; floater(from, t, 'hit'); if (from.hp <= 0) killMob(from); }
+  caHurt(from, n, spec); if (how === 'melee' && from?.type === 'mob' && !from.dead && hasFx('thorns')) { const t = Math.min(from.hp, Math.max(1, Math.round(n * .4))); NET.hit(from, t); from.hp -= t; from.seen = G.time; floater(from, t, 'hit'); if (from.hp <= 0) killMob(from); }
   G.hp -= n; P.hurtT = 0; P.flash = .14; floater(P, n, 'ouch'); sfx('ouch'); if (!calm) cam.shake = Math.max(cam.shake, .2); hurtFlash();
   if (G.hp <= 0 && hasFx('phoenix') && !(G.phx > 0)) { G.phx = 300; G.hp = Math.round(stats().max * .5); banner('The Last Light flares', 'It saves you, this once'); sfx('lamp'); burst(P.x, P.y + 1, P.z, '#ffe9a0', 70, 8); changed(); }
   if (G.hp <= 0 && praying('second') && G.faith >= 1) { G.hp = Math.round(stats().max * .25); G.faith = 0; G.pray = []; banner('Second chance', 'Your prayers held, just this once'); sfx('lamp'); burst(P.x, P.y + 1, P.z, '#fff3c4', 50, 6); changed(); }
@@ -246,7 +247,7 @@ function skill(n) {
   const lv = [1, 6, 12][n - 1]; if (combatLvl() < lv) return log(`That skill unlocks at combat level ${lv}.`); if (G.cd[n] > 0) return;
   if (n === 1) { const t = P.goal?.e?.type === 'mob' ? P.goal.e : nearestMob(8); if (!t) return log('No enemy close enough.'); P.goal = { e: t }; P.strike = true; if (Math.hypot(t.x - P.x, t.z - P.z) < 2 + t.r) P.cool = 0; G.cd[1] = perk('str', 80) ? 4 : 6; }
   if (n === 2) { if (P.job) return; rideOff(); G.cd[2] = 10; P.path = []; P.spinT = .5; sfx('spin'); P.job = { act: 'spin', t: 0, dur: .55, at: .4, fn: () => { ents.here.filter(e => e.type === 'mob' && !e.dead && Math.hypot(e.x - P.x, e.z - P.z) < 3.8 + e.r).forEach(e => hitMob(e, .8)); burst(P.x, P.y + .8, P.z, '#ffe9b0', 24, 6); } }; }
-  if (n === 3) { if (G.hp >= stats().max) return log('You are already at full health.'); G.cd[3] = perk('hp', 40) ? 20 : 28; heal(stats().max * (perk('def', 80) ? .5 : .35)); sfx('drink'); P.m.sipT = .8; burst(P.x, P.y + 1, P.z, '#a8f0a0', 24, 3); }
+  if (n === 3) { if (G.hp >= stats().max) return log('You are already at full health.'); caAte(); G.cd[3] = perk('hp', 40) ? 20 : 28; heal(stats().max * (perk('def', 80) ? .5 : .35)); sfx('drink'); P.m.sipT = .8; burst(P.x, P.y + 1, P.z, '#a8f0a0', 24, 3); }
 }
 const nearestMob = r => ents.here.filter(e => e.type === 'mob' && !e.dead).map(e => [Math.hypot(e.x - P.x, e.z - P.z), e]).filter(a => a[0] < r).sort((a, b) => a[0] - b[0])[0]?.[1];
 
@@ -265,8 +266,25 @@ function gameTick() {
   for (const e of mobs) if (!e.pup && !e.dead) mobTick(e, mobs);
 }
 function glide(e, dt, turn = 14) { // the picture between two ticks
-  if (!e.steps) return false; const n = e.steps.length - 1, q = clamp((G.tk || 0) / TICK, 0, 1) * n, i = Math.min(n - 1, Math.floor(q)), a = e.steps[i], b = e.steps[i + 1]; e.x = lerp(a[0], b[0], q - i); e.z = lerp(a[1], b[1], q - i); face(e, e.x + b[0] - a[0], e.z + b[1] - a[1], dt, turn); return true;
+  if (!e.steps) return false; if (e.steps.far) return glideOn(e, dt, turn); const n = e.steps.length - 1, q = clamp((G.tk || 0) / TICK, 0, 1) * n, i = Math.min(n - 1, Math.floor(q)), a = e.steps[i], b = e.steps[i + 1]; e.x = lerp(a[0], b[0], q - i); e.z = lerp(a[1], b[1], q - i); face(e, e.x + b[0] - a[0], e.z + b[1] - a[1], dt, turn); return true;
 }
+function glideOn(e, dt, turn) { // your hero runs along a straight line at an even speed, not from tile to tile
+  const s = e.steps; let go = clamp((G.tk || 0) / TICK, 0, 1) * s.far; for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (go <= d) { const q = d ? go / d : 1; e.x = lerp(a[0], b[0], q); e.z = lerp(a[1], b[1], q); const n = d - go < .35 && s[i + 1] || b; face(e, e.x + n[0] - (n === b ? a[0] : b[0]), e.z + n[1] - (n === b ? a[1] : b[1]), dt, turn); return true; } go -= d; }
+  [e.x, e.z] = s[s.length - 1]; return false;
+}
+function stride(steps, way, far, stop) { // go this far along the way; stop(x, z) says when you are close enough
+  let [x, z] = steps[steps.length - 1], left = far; steps.far = far;
+  while (left > .001 && way.length) {
+    const [a, b] = way[0], d = Math.hypot(a - x, b - z); if (d < .02) { way.shift(); continue; } const go = stop ? Math.min(d, left, .5) : Math.min(d, left);
+    x += (a - x) * go / d; z += (b - z) * go / d; left -= go; if (go > d - .001) { way.shift(); [x, z] = [a, b]; } const p = steps[steps.length - 1], o = steps[steps.length - 2];
+    if (o && Math.abs((p[0] - o[0]) * (z - p[1]) - (p[1] - o[1]) * (x - p[0])) < 1e-4) steps[steps.length - 1] = [x, z]; else steps.push([x, z]); if (stop && stop(x, z)) { way.length = 0; break; }
+  }
+}
+const fits = (A, x, z) => A.free(x - .26, z - .26) && A.free(x + .26, z - .26) && A.free(x - .26, z + .26) && A.free(x + .26, z + .26);
+function nudge(steps, dx, dz, far) { // walking with the keys: any direction, sliding along walls
+  const A = G.area, st = .2; let [x, z] = steps[0]; steps.far = far; for (let l = far; l > .01; l -= st) { const k = Math.min(st, l), loose = !fits(A, x, z), ok = (a, b) => loose ? A.free(a, b) : fits(A, a, b), to = [[x + dx * k, z + dz * k], ...(Math.abs(dx) > .2 ? [[x + dx * k, z]] : []), ...(Math.abs(dz) > .2 ? [[x, z + dz * k]] : [])].find(p => ok(...p)); if (!to) break; [x, z] = to; steps.push(to); }
+}
+const PACE = 1.14; // how much ground one step covers, so that slanted lines are not slower than before
 function nextTile(o, x, z) { // the next single tile on a path
   for (let k = 0; k < 4; k++) {
     const p = o.path[0]; if (!p) return null; const far = Math.max(Math.abs(p[0] - x), Math.abs(p[1] - z)); if (far < .05) { o.path.shift(); continue; }
@@ -279,10 +297,9 @@ function heroTick() {
   const run = G.run && G.energy > 0, n = P.held > G.time ? 0 : P.slowT > G.time ? 1 : P.ride ? MOUNTS[P.ride].sp : run ? buffed('speed') ? 4 : 3 : 2, steps = [[P.x, P.z]], A = G.area; P.ran = run;
   if (keysMove()) {
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    if (f || r) { P.goal = P.make = null; P.path = []; if (P.job?.act !== 'spin') P.job = null; const a = Math.atan2(-Math.sin(cam.yaw) * f + Math.cos(cam.yaw) * r, -Math.cos(cam.yaw) * f - Math.sin(cam.yaw) * r), dx = Math.abs(Math.sin(a)) > .38 ? Math.sign(Math.sin(a)) : 0, dz = Math.abs(Math.cos(a)) > .38 ? Math.sign(Math.cos(a)) : 0;
-      for (let i = 0; i < n; i++) { const [x, z] = steps[steps.length - 1], cx = Math.floor(x) + .5, cz = Math.floor(z) + .5, ok = (p, q) => (p || q) && A.free(cx + p, cz + q) && (!p || !q || (A.free(cx + p, cz) && A.free(cx, cz + q))), go = [[dx, dz], [dx, 0], [0, dz]].find(([p, q]) => ok(p, q)); if (!go) break; steps.push([cx + go[0], cz + go[1]]); } }
+    if (f || r) { P.goal = P.make = null; P.path = []; if (P.job?.act !== 'spin') P.job = null; const a = Math.atan2(-Math.sin(cam.yaw) * f + Math.cos(cam.yaw) * r, -Math.cos(cam.yaw) * f - Math.sin(cam.yaw) * r); nudge(steps, Math.sin(a), Math.cos(a), n * PACE); }
   } else if (P.goal?.e) { if (!P.job) heroGoal(n, steps); }
-  else if (P.path.length && !P.job) { for (let i = 0; i < n; i++) { const [x, z] = steps[steps.length - 1], p = nextTile(P, x, z); if (!p) break; steps.push(p); } }
+  else if (P.path.length && !P.job) stride(steps, P.path, n * PACE);
   if (steps.length > 1) { P.steps = steps; P.make = null; if (openPanel === 'craft') show(null); } else if (P.make) makeTick();
 }
 function heroGoal(n, steps) {
@@ -291,9 +308,9 @@ function heroGoal(n, steps) {
   if (e.dead || (e.type === 'node' && e.gone) || e.area !== A) { P.goal = null; P.path = []; return; }
   if (!near(P.x, P.z) && !(!live && g.tried && !P.path.length && d < reach(P.x, P.z) + 1.6)) {
     const at = A.cell(ex, ez); if (!g.tried || (live && (!P.path.length || g.at !== at))) { // walk to the closest side of it; plan again only when it has moved
-      const plan = () => P.path = A.path(P.x, P.z, ex, ez, 200000, true, { r: far, ok: near }); plan(); if (!A.hit && !g.loose) { g.loose = true; plan(); g.loose = live ? false : true; } g.tried = true; g.at = at; }
+      const plan = () => { P.path = A.path(P.x, P.z, ex, ez, 200000, false, { r: far, ok: near }); if (!P.path.length && A.hit) { const c = A.mid(A.cell(P.x, P.z)); if (Math.hypot(c[0] - P.x, c[1] - P.z) > .03) P.path = [c]; } }; plan(); if (!A.hit && !g.loose) { g.loose = true; plan(); g.loose = live ? false : true; } g.tried = true; g.at = at; }
     if (!P.path.length) { if (d > reach(P.x, P.z) + 1.6 || (g.stuck = (g.stuck || 0) + 1) > 4) { P.goal = null; log("You can't get there."); } return; }
-    for (let i = 0; i < n; i++) { const [x, z] = steps[steps.length - 1], p = nextTile(P, x, z); if (!p) break; steps.push(p); if (near(...p)) { P.path = []; break; } } return;
+    stride(steps, P.path, n * PACE, near); return;
   }
   P.path = [];
   if (P.ride && (e.type === 'mob' || e.type === 'node' || g.verb === 'steal' || e.type === 'loot' && ents.here.some(o => o.state === 'fight'))) rideOff();
@@ -339,7 +356,7 @@ function attack(e, s, reach) {
   P.job = { act: 'attack', t: 0, dur: TICK, at: .5, fn };
 }
 // Chance of getting something on each try. It grows with your level above what the spot needs, and with a better tool.
-const gatherChance = (e, tool) => { const over = Math.max(0, L(e.skill) - e.lvl); return clamp((e.act === 'snare' ? .66 : .56) + Math.min(.24, over * .008) + (tool ? Math.min(.12, (tool.sp - 1) * .16) : 0) + (buffed('gather') ? .12 : 0), .5, .95); };
+const gatherChance = (e, tool) => { const over = Math.max(0, L(e.skill) - e.lvl); return clamp((e.act === 'snare' ? .66 : .56) + Math.min(.24, over * .008) + (tool ? Math.min(.12, (tool.sp - 1) * .16) : 0) + (buffed('gather') ? .12 : 0) + (guildXp(e.skill) >= 1.1 ? .08 : 0), .5, .95); };
 // Fair luck: after two misses in a row the odds rise quickly, so you never stand there with nothing for long.
 function lucky(key, p) { const m = G.tries[key] || 0, ok = Math.random() < p + Math.max(0, m - 1) * .25; G.tries[key] = ok ? 0 : m + 1; return ok; }
 const questLuck = e => e.skill === 'fish' && won('derbyday') || e.skill === 'mine' && won('lurkers') ? +(Math.random() < .125) : e.act === 'snare' && won('snares') ? +(Math.random() < .2) : e.kind === 'honeycomb' && won('badgers') ? 1 : e.kind === 'oyster' && won('pearls') ? +(Math.random() < .25) : 0; // what finished quests add
@@ -377,13 +394,15 @@ function runObstacle(e) { // every course is a loop of six. A whole lap in order
 const fires = [];
 function lightFire(id) { const [l, xp] = ITEMS[id].fire; if (G.area !== over) return log('It is too damp to light a fire here.'); if (L('fire') < l) return log(`You need Firemaking level ${l} to burn that.`, '#ffb08f'); if (P.job || P.vault) return; const [x, z] = over.nearestFree(P.x + Math.sin(P.rot) * 1.4, P.z + Math.cos(P.rot) * 1.4) || []; if (x === undefined || fires.some(f => Math.hypot(f.x - x, f.z - z) < 1)) return log('There is already a fire here. Step away a little.'); P.goal = null; P.path = [];
   handsFree(); P.lit = [x, z]; P.job = { act: 'light', t: 0, dur: 3 * TICK, loops: 3, at: .95, beat: () => { sfx('pick'); burst(x, over.y(x, z) + .25, z, '#ffb45a', 5, 1.6); }, fn: () => { P.lit = null; if (!take(id, 1)) return; sfx('fire'); addSkill('fire', xp); logRoll('fire', 220); const o = put(over, PROPS.campfire(), x, z, rr(0, 6)), e = addThing('Campfire', 'Cook at', over, x, z, .7, 1, () => openCraft('fire')), lamp = [x, 1.2, z, '#ff9a4a', 16]; over.lamps.push(lamp); fires.push({ o, e, lamp, x, z, t: 50 + l * 2 }); actT = 0; } }; }
-function readMap() { if (G.treasure) return log(`You already have a map open. Dig in ${regionAt(G.treasure.x, G.treasure.z)}.`); let x, z, i = 0; const w = 60 + L('explore') * 4; do { x = rr(-260, 190); z = rr(-260, 260); i++; } while (i < 400 && (!over.free(x, z) || Math.hypot(x, z - 20) > w || Math.hypot(x - P.x, z - P.z) < 30 || over.y(x, z) > 7)); if (!take('map', 1)) return; G.treasure = { x, z, v: L('explore') }; placeTreasure(); log(`The map points to a spot in ${regionAt(x, z)}. It's marked on your map.`, '#ffe08a'); sfx('quest'); changed(); }
+function readMap() { if (G.treasure) return log(`You already have a map open. Dig in ${regionAt(G.treasure.x, G.treasure.z)}.`); let x, z, i = 0; const w = 60 + L('explore') * 4; do { x = rr(-260, 190); z = rr(-260, 260); i++; } while (i < 400 && (!over.free(x, z) || inWalls(x, z) || Math.hypot(x, z - 20) > w || Math.hypot(x - P.x, z - P.z) < 30 || over.y(x, z) > 7)); if (!take('map', 1)) return; G.treasure = { x, z, v: L('explore') }; placeTreasure(); log(`The map points to a spot in ${regionAt(x, z)}. It's marked on your map.`, '#ffe08a'); sfx('quest'); changed(); }
 let xMark = null;
-function placeTreasure() { const t = G.treasure; if (!t || xMark) return; const o = put(over, mesh([box(1.6, .06, .3, '#d8473a', 0, .08, 0, 0, .78), box(1.6, .06, .3, '#d8473a', 0, .08, 0, 0, -.78)]), t.x, t.z); xMark = addThing('X on the ground', 'Dig at', over, t.x, t.z, .9, .6, () => { const sp = toolFor('dig'); if (!sp) return noTool('dig'); dressHero('spade', sp.t); P.job = { act: 'dig', t: 0, dur: 4 * TICK, loops: 2, at: .95, beat: () => { sfx('dig'); burst(t.x, over.y(t.x, t.z) + .2, t.z, '#8a6a4a', 8, 2.6); }, fn: () => { sfx('chest'); const l = L('explore'), d = Math.hypot(t.x, t.z - 20); addSkill('explore', 160 + d * 3 + l * 12 + l * l * 1.6); addSkill('dig', 60 + l * 5); dropLoot(t.x + 1, t.z, { coins: MONEY * Math.round(rr(40, 90) + d * 1.2 + l * 12) }); dropLoot(t.x - 1, t.z, { gear: randomGear(l >= 97 ? ['void', 'dawn'] : l >= 88 ? ['comet', 'void'] : l >= 70 ? ['crystal', 'comet'] : l > 55 ? ['star', 'crystal'] : l > 38 ? ['cobalt', 'star'] : l > 16 ? ['steel', 'barrow'] : ['iron', 'steel'], .18) }); if (Math.random() < .35) dropLoot(t.x, t.z + 1, { id: 'map', n: 1 }); over.root.remove(o); over.ents.splice(over.ents.indexOf(xMark), 1); xMark = null; G.treasure = null; logRoll('map', 7); actT = 0; changed(); save(); } }; }); actT = 0; }
-const ripe = i => { const p = G.plots[i]; return p ? clamp((Date.now() - p.t) / (SEEDS[p.seed].sec * (won('strawmen') ? 750 : 1000)), 0, 1) : 0; };
-function usePlot(e) { const p = G.plots[e.i]; if (!p) return openPlot(e); const s = SEEDS[p.seed]; if (ripe(e.i) < 1) return log(`The ${ITEMS[s.item].name.toLowerCase()} needs ${Math.ceil(s.sec * (won('strawmen') ? .75 : 1) * (1 - ripe(e.i)))} more seconds.`); if (room(s.item) < s.n) return log('Your bag is full.', '#ffb08f'); handsFree(); P.job = { act: 'pick', t: 0, dur: 2 * TICK, loops: 2, at: .5, fn: () => { if (!G.plots[e.i]) return; delete G.plots[e.i]; gain(s.item, s.n + (won('hobs') ? 1 : 0) + (Math.random() < L('farm') * .01 ? 2 : 0)); if (Math.random() < (won('harvestmoon') ? .85 : .35)) gain(p.seed, 1); addSkill('farm', s.xp); petRoll('farm', 400); save(); } }; }
+const inWalls = (x, z) => Object.keys(GLD).find(k => Math.abs(x - GLD[k].x) < GH + 1.5 && Math.abs(z - GLD[k].z) < GH + 1.5);
+function placeTreasure() { const t = G.treasure; if (!t || xMark) return; { const k = inWalls(t.x, t.z); if (k) [t.x, t.z] = over.nearestFree(...gAt(k, GH + 5, 5)) || [t.x, t.z]; } const o = put(over, mesh([box(1.6, .06, .3, '#d8473a', 0, .08, 0, 0, .78), box(1.6, .06, .3, '#d8473a', 0, .08, 0, 0, -.78)]), t.x, t.z); xMark = addThing('X on the ground', 'Dig at', over, t.x, t.z, .9, .6, () => { const sp = toolFor('dig'); if (!sp) return noTool('dig'); dressHero('spade', sp.t); P.job = { act: 'dig', t: 0, dur: 4 * TICK, loops: 2, at: .95, beat: () => { sfx('dig'); burst(t.x, over.y(t.x, t.z) + .2, t.z, '#8a6a4a', 8, 2.6); }, fn: () => { sfx('chest'); const l = L('explore'), d = Math.hypot(t.x, t.z - 20); addSkill('explore', 160 + d * 3 + l * 12 + l * l * 1.6); addSkill('dig', 60 + l * 5); dropLoot(t.x + 1, t.z, { coins: MONEY * Math.round(rr(40, 90) + d * 1.2 + l * 12) }); dropLoot(t.x - 1, t.z, { gear: randomGear(l >= 97 ? ['void', 'dawn'] : l >= 88 ? ['comet', 'void'] : l >= 70 ? ['crystal', 'comet'] : l > 55 ? ['star', 'crystal'] : l > 38 ? ['cobalt', 'star'] : l > 16 ? ['steel', 'barrow'] : ['iron', 'steel'], .18) }); if (Math.random() < .35) dropLoot(t.x, t.z + 1, { id: 'map', n: 1 }); over.root.remove(o); over.ents.splice(over.ents.indexOf(xMark), 1); xMark = null; G.treasure = null; logRoll('map', 7); actT = 0; changed(); save(); } }; }); actT = 0; }
+const ripe = i => { const p = G.plots[i]; return p ? clamp((Date.now() - p.t) / (SEEDS[p.seed].sec * plotFast(i) * 1000), 0, 1) : 0; };
+const plotFast = i => (won('strawmen') ? .75 : 1) * (i >= 16 ? .67 : 1);
+function usePlot(e) { const p = G.plots[e.i]; if (!p) return openPlot(e); const s = SEEDS[p.seed]; if (ripe(e.i) < 1) return log(`The ${ITEMS[s.item].name.toLowerCase()} needs ${Math.ceil(s.sec * plotFast(e.i) * (1 - ripe(e.i)))} more seconds.`); if (room(s.item) < s.n) return log('Your bag is full.', '#ffb08f'); handsFree(); P.job = { act: 'pick', t: 0, dur: 2 * TICK, loops: 2, at: .5, fn: () => { if (!G.plots[e.i]) return; delete G.plots[e.i]; tally('harvest'); gain(s.item, s.n + (won('hobs') ? 1 : 0) + (Math.random() < L('farm') * .01 ? 2 : 0)); if (Math.random() < (won('harvestmoon') ? .85 : .35)) gain(p.seed, 1); addSkill('farm', s.xp); petRoll('farm', 400); save(); } }; }
 function plant(e, seed) { if (L('farm') < SEEDS[seed].lvl || !take(seed, 1)) return; G.plots[e.i] = { seed, t: Date.now() }; addSkill('farm', SEEDS[seed].xp * .2); sfx('dig'); save(); if (!P.job) { handsFree(); P.job = { act: 'sow', t: 0, dur: 2 * TICK, at: 2, fn() { } }; } }
-function tryBuild() { const h = HOUSE[G.house]; if (!h || L('build') < h.lvl || !Object.entries(h.need).every(([k, n]) => count(k) >= n)) return; Object.entries(h.need).forEach(([k, n]) => take(k, n)); G.house++; addSkill('build', h.xp); sfx('forge'); showHouse(); burst(-24, 2, -14, '#ffe08a', 40, 7); banner(h.n, 'Your house is growing'); save(); }
+function tryBuild() { const h = HOUSE[G.house]; if (!h || L('build') < h.lvl || !haveAll(h.need, 0)) return; payAll(h.need, 0); if (G.area === homeA) setTimeout(homeDraw, 0); G.house++; addSkill('build', h.xp); sfx('forge'); showHouse(); burst(-24, 2, -14, '#ffe08a', 40, 7); banner(h.n, 'Your house is growing'); save(); }
 function updateWorld(dt) { // slow checks: fires burning out, places discovered, crops growing
   for (let i = fires.length - 1; i >= 0; i--) { const f = fires[i]; f.t -= dt; if (f.t < 0) { over.root.remove(f.o); over.ents.splice(over.ents.indexOf(f.e), 1); over.lamps.splice(over.lamps.indexOf(f.lamp), 1); fires.splice(i, 1); actT = 0; } }
   P.slowT = (P.slowT || 0) - dt; if (P.slowT > 0) return; P.slowT = .5; if (G.area !== over || !G.started) return;
@@ -427,14 +446,14 @@ function updateMob(e, dt) {
   else if (e.state === 'fight' && !mv) face(e, P.x, P.z, dt, 8);
   e.y = e.area.y(e.x, e.z); e.move = lerp(e.move, mv ? n > 1 ? .95 : .6 : 0, Math.min(1, dt * 10)); place3(e);
   if (e.flash > 0) { e.flash -= dt; e.m.root.position.x += Math.sin(G.time * 90) * .06; }
-  animate(e.m, { move: e.move, act: e.act, verb: 'attack', dead: 0, rate: n > 2 ? 1.3 : n > 1 ? 1 : .62 }, G.time, dt);
+  if (!e.m.still) animate(e.m, { move: e.move, act: e.act, verb: 'attack', dead: 0, rate: n > 2 ? 1.3 : n > 1 ? 1 : .62 }, G.time, dt);
 }
 function mobTick(e, mobs) { // what a monster decides, once every tick
-  const d = e.d, A = e.area, [hx, hz] = endOf(P), dist = Math.hypot(hx - e.x, hz - e.z), S = styleOf(e), reach = (S.range || 1.5 + d.r) + .2; if (dist > 48 || e.leap || e.away > 0 || e.frozen) return;
+  const d = e.d, A = e.area, [hx, hz] = endOf(P), dist = Math.hypot(hx - e.x, hz - e.z), S = styleOf(e), reach = (S.range || 1.5 + d.r) + .2; if (dist > 48 || e.leap || e.away > 0 || e.frozen) return; if (d.still) { e.hp = e.max; e.x = e.hx; e.z = e.hz; if (G.time - (e.seen || 0) > 4) e.state = 'idle'; return; }
   const same = (a, b) => Math.floor(a[0]) === Math.floor(b[0]) && Math.floor(a[1]) === Math.floor(b[1]), taken = p => same(p, [hx, hz]) || mobs.some(o => o !== e && !o.dead && same(p, endOf(o)));
   const step = n => { const st = [[e.x, e.z]]; for (let i = 0; i < n; i++) { const p = nextTile(e, ...st[st.length - 1]); if (!p) break; if (taken(p)) { e.path = []; break; } st.push(p); } if (st.length > 1) e.steps = st; };
   if (e.state === 'idle') { e.wait -= TICK; if (e.wait <= 0 && !e.path.length) { e.wait = rr(3, 9); const a = rr(0, 6.3), r = rr(1, 4), x = e.hx + Math.sin(a) * r, z = e.hz + Math.cos(a) * r; if (A.free(x, z)) e.path = A.path(e.x, e.z, x, z, 1500, true); } step(1);
-    if (!d.passive && !P.dead && dist < (d.boss ? 10 : 6.8) && (d.boss || d.lvl * 2 + 6 > combatLvl()) && A.clear(e.x, e.z, hx, hz)) { e.state = 'fight'; e.path = []; if (d.boss) sfx('roar'); } return; }
+    if (!d.passive && !d.waits && !P.dead && dist < (d.boss ? 10 : 6.8) && (d.boss || d.lvl * 2 + 6 > combatLvl()) && A.clear(e.x, e.z, hx, hz)) { e.state = 'fight'; e.path = []; if (d.boss) sfx('roar'); } return; }
   if (e.state === 'back') { e.hp = Math.min(e.max, e.hp + e.max * TICK * .5); if (!e.path.length) { if (Math.hypot(e.x - e.hx, e.z - e.hz) < 1.5) { e.state = 'idle'; return; } e.path = A.path(e.x, e.z, e.hx, e.hz, 60000, true); if (!e.path.length) { e.x = e.hx; e.z = e.hz; } } step(3); return; }
   if (P.dead || Math.hypot(e.x - e.hx, e.z - e.hz) > (d.boss ? 42 : 22) || dist > (d.boss ? 27 : 20)) { e.state = 'back'; e.path = []; e.act = -1; return; }
   e.cool = Math.max(0, (e.cool || 0) - 1); if (e.act >= 0) return;
@@ -445,7 +464,7 @@ function mobTick(e, mobs) { // what a monster decides, once every tick
   if (e.bound > G.time) { e.path = []; return; } if (e.slow > 0 && G.tickN % 2) return; { const at = A.cell(hx, hz); if (!e.path.length || e.at !== at) { e.path = A.path(e.x, e.z, hx, hz, 2500, true); e.at = at; } } const st = [[e.x, e.z]]; for (let i = 0; i < d.tiles; i++) { const l = st[st.length - 1]; let p = nextTile(e, ...l); if (!p) break; if (taken(p)) { e.path = []; p = same(p, [hx, hz]) ? null : around(l); if (!p) break; } st.push(p); if (Math.hypot(p[0] - hx, p[1] - hz) <= reach - .3) break; } if (st.length > 1) e.steps = st;
 }
 function updateNpc(e, dt) { const d = Math.hypot(P.x - e.x, P.z - e.z); if (e.rot0 === undefined) e.rot0 = e.rot; if (d < 5) face(e, P.x, P.z, dt, 4); else e.rot += Math.atan2(Math.sin(e.rot0 - e.rot), Math.cos(e.rot0 - e.rot)) * dt * 2; place3(e); const work = e.id === 'bram' && d > 5; animate(e.m, { move: 0, act: work ? (G.time * .9) % 1.6 < 1 ? (G.time * .9) % 1.6 : -1 : -1, verb: 'forge' }, G.time + e.x, dt); }
-function travel(area, x, z) { G.area = area; over.root.visible = area === over; barrow.root.visible = area === barrow; hollow.root.visible = area === hollow; vault.root.visible = area === vault; deep.root.visible = area === deep; if (area !== over) rideOff(); Object.assign(P, { x, z, y: area.y(x, z), path: [], goal: null, job: null, steps: null, make: null }); cam.x = x; cam.z = z; cam.y = P.y; lampPool.forEach(l => { l.src = null; l.intensity = 0; }); slams.splice(0).forEach(s => scene.remove(s.a, s.b)); clearZones(); P.held = P.slowT = 0; blendMood(1); actT = 0; drawMap(); changed(); }
+function travel(area, x, z) { G.area = area; over.root.visible = area === over; barrow.root.visible = area === barrow; hollow.root.visible = area === hollow; vault.root.visible = area === vault; deep.root.visible = area === deep; homeA.root.visible = area === homeA; if (area !== over) rideOff(); Object.assign(P, { x, z, y: area.y(x, z), path: [], goal: null, job: null, steps: null, make: null }); cam.x = x; cam.z = z; cam.y = P.y; lampPool.forEach(l => { l.src = null; l.intensity = 0; }); slams.splice(0).forEach(s => scene.remove(s.a, s.b)); clearZones(); P.held = P.slowT = 0; blendMood(1); actT = 0; drawMap(); changed(); }
 function lightLamp() {
   take('ember', 1); G.stage = 10; addSkill('fire', 1500); cam.cine = 6; lampTower.flame.visible = true; sfx('lamp'); banner('The Lamp of Wickmere is lit', 'Morning comes back to the hills');
   for (let i = 0; i < 6; i++) setTimeout(() => burst(0, groundY(0, 18) + 7, 18, pick(['#ffd45a', '#ff9a2e', '#fff3c4']), 40, 8), i * 450); changed(); save();
@@ -465,11 +484,11 @@ function clickWorld() {
   if (G.paused || P.dead || P.vault) return; aim(); const e = pickEntity(); if (e) return aimAt(e); walkTo();
 }
 function aimAt(e, verb) {
-  { if (P.goal?.e !== e || verb) { P.goal = { e, verb }; P.make = null; P.path = []; if (P.job?.act !== 'attack' && P.job?.act !== 'spin') P.job = null; } moveRing.visible = false; }
+  { if (P.goal?.e !== e || verb) { P.goal = { e, verb }; P.make = null; P.path = []; if (P.job?.act !== 'attack' && P.job?.act !== 'spin') P.job = null; } clickMark(e); }
 }
 function walkTo() {
   const g = pickGround(); if (!g) return; if (P.job?.act !== 'spin') P.job = null; P.goal = P.make = null; P.path = G.area.path(...endOf(P), g[0], g[1]);
-  const end = P.path[P.path.length - 1]; if (end) { moveRing.position.set(end[0], G.area.y(...end) + .1, end[1]); moveRing.visible = true; moveRing.t = 0; }
+  const end = P.path[P.path.length - 1]; if (end) clickMark(null, ...end);
 }
 function updateCamera(dt) {
   if (keys.ArrowLeft || keys.KeyQ) { cam.yaw -= dt * 1.9; cam.north = false; } if (keys.ArrowRight || keys.KeyE) { cam.yaw += dt * 1.9; cam.north = false; } if (cam.north) { const a = Math.atan2(Math.sin(-cam.yaw), Math.cos(-cam.yaw)); cam.yaw += a * Math.min(1, dt * 9); if (Math.abs(a) < .004) { cam.yaw = 0; cam.north = false; } } if (keys.ArrowUp) cam.pitch += dt; if (keys.ArrowDown) cam.pitch -= dt;
@@ -492,10 +511,10 @@ function tick(dt) {
   if (!go) { refresh(dt); for (const p of NET.players()) if (p.area === G.area) NET.move(p, dt); }
   NET.tick(dt); if (go) socialTick(dt); updateBits(dt); blendMood(Math.min(1, dt * .7)); updateLamps(dt); updateCamera(dt);
   // rings and the quest marker
-  const T = P.goal?.e; targetRing.visible = !!(T && T.type === 'mob'); if (T) { targetRing.position.set(T.x, T.y + .1, T.z); targetRing.scale.setScalar(T.r + .35); }
-  if (moveRing.visible) { moveRing.t += dt; moveRing.scale.setScalar(Math.max(.01, 1.3 - moveRing.t * 1.6)); if (moveRing.t > .8) moveRing.visible = false; }
+  const T = P.goal?.e; targetRing.visible = !!T; if (T) { targetRing.material.color.set(T.type === 'mob' ? '#ff5a48' : '#ffd45a'); targetRing.position.set(T.x, T.y + .1, T.z); targetRing.scale.setScalar(T.r + .35); }
   if (mouse.over && G.started && !G.paused) { aim(); hovered = pickEntity(); } else hovered = null;
   hoverRing.visible = !!hovered && hovered !== T; if (hovered) { hoverRing.position.set(hovered.x, hovered.y + .1, hovered.z); hoverRing.scale.setScalar(hovered.r + .3); }
+  tileTick(dt);
   beacon.visible = onWay() && G.started; if (beacon.visible) { const w = G.wps[G.track]; beacon.position.set(w.x, groundY(w.x, w.z), w.z); beacon.material.opacity = .26 + Math.sin(G.time * 3) * .07; if (Math.hypot(P.x - w.x, P.z - w.z) < 5) { log(`You reached your waypoint: ${w.n}.`, '#7fe8ff'); sfx('quest'); G.wps.splice(G.track, 1); G.track = null; changed(); } }
   overhead.visible = !!guardIcon(); if (overhead.visible) { overhead.material.map = guardTex(guardIcon()); overhead.position.set(P.x, P.y + 2.75 + Math.sin(G.time * 2.4) * .05, P.z); }
   const q = goalAt(); marker.visible = !!q && G.started; if (q) { const tall = q === AT.lamp ? 10 : q === AT.gate ? 6.4 : 3.1; marker.position.set(q[0], G.area.y(q[0], q[1]) + tall + Math.sin(G.time * 3) * .15, q[1]); marker.rotation.y = G.time * 2; }

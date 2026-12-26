@@ -33,7 +33,7 @@
     <div><button id="hpB" class="bar hp tap" title="Click to eat or drink (4)" aria-label="Health. Click to eat or drink, key 4"><u id="hp"></u><span id="hpT"></span></button><button id="faB" class="bar xp fa tap" title="Click to switch your prayers on or off (5)" aria-label="Prayer points. Click to switch your prayers on or off, key 5"><u id="faith"></u><span id="faithT"></span></button><button id="enB" class="bar xp en" aria-label="Run or walk, key R"><u id="en"></u><span id="enT"></span></button><p><img id="coinI" alt="Coins"><span id="coins">0</span><span id="prays"></span></p><div id="buffs"></div><div id="party" hidden></div></div>
   </section>
   <aside><div id="minibox"><canvas id="mini" width="320" height="320" aria-label="Mini map. Click to walk there, scroll to zoom."></canvas><button id="compass" aria-label="Compass. Click to face north."><svg id="rose" viewBox="-20 -20 40 40"><path d="M0-9 7 2H-7z" fill="#ff5a48"/><path d="M0 15 5.5 2h-11z" fill="#efe6d8"/><circle cy="2" r="2.2" fill="#35233f"/><text y="-10.5" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">N</text></svg></button><button id="miIn" aria-label="Zoom the mini map in">+</button><button id="miOut" aria-label="Zoom the mini map out">-</button></div><div id="quest"></div></aside>
-  <div id="boss" hidden title="Click to see how to fight it"><b></b><i><u></u></i><div id="bossI"></div></div>
+  <div id="boss" hidden title="Click to see how to fight it"><b></b><i><u></u></i><div id="bossT" hidden></div><div id="bossI"></div></div>
   <div id="chatbox" data-tab="all"><button id="chgrip" title="Drag to resize. Double-click to reset" aria-label="Resize the chat box. Use the arrow keys"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12 12 2M2 7l5-5" stroke="#cdbcc9" stroke-width="2" stroke-linecap="round"/></svg></button><div id="chtabs" role="group" aria-label="Messages"><button data-ct="all" aria-pressed="true">All</button><button data-ct="chat" aria-pressed="false">Chat</button><button data-ct="game" aria-pressed="false">Game</button><button data-ct="shut">Hide</button></div><div id="log" role="log" tabindex="0" aria-label="Message history"></div><form id="chatF"><button type="button" id="netB"><span id="netN">Connecting</span></button><input id="chat" maxlength="120" placeholder="Press Enter to chat" aria-label="Chat" autocomplete="off"></form></div>
   <q id="mysay" hidden></q>
   <nav id="bar">
@@ -62,7 +62,7 @@
 <section id="panel" hidden role="dialog" aria-labelledby="pt"><header><h2 id="pt"></h2><button id="px" class="xbtn" aria-label="Close"></button></header><div id="pb"></div></section></div>
 <div id="itip" hidden></div><img id="ghost" alt="" hidden>
 <section id="talk" hidden role="dialog" aria-labelledby="talkName"><img id="talkImg" alt=""><div><h2 id="talkName"></h2><p id="talkText"></p><div id="talkC"></div></div></section>
-<div id="ctx" hidden></div>
+<div id="clk" hidden aria-hidden="true"></div><div id="ctx" hidden></div>
 <section id="notice" hidden role="status"><b id="noticeT"></b><div><strong>Game update coming</strong><span id="noticeN"></span></div></section>
 <div id="updating" hidden role="alert"><h2>Updating the game</h2><p>Your progress is saved. You'll be back in a moment.</p></div>
 <div id="offline" hidden role="alert"><h2 id="offH"></h2><p id="offP"></p><button id="offB" class="big" hidden></button></div>
@@ -76,7 +76,7 @@
 <script src="js/data.js"></script>
 <script src="js/more.js"></script><script src="js/high.js"></script>
 <script src="js/game.js"></script>
-<script src="js/content.js"></script>
+<script src="js/tiles.js"></script><script src="js/content.js"></script>
 <script src="js/net.js"></script>
 <script src="js/map.js"></script>
 <script src="js/quests.js"></script>
@@ -85,10 +85,10 @@
 <script src="js/towns.js"></script>
 <script src="js/arena.js"></script>
 <script src="js/bosses.js"></script>
-<script src="js/raid.js"></script><script src="js/deep.js"></script><script src="js/magic.js"></script><script src="js/drops.js"></script>
+<script src="js/raid.js"></script><script src="js/deep.js"></script><script src="js/pouch.js"></script><script src="js/magic.js"></script><script src="js/guilds.js"></script><script src="js/drops.js"></script><script src="js/btasks.js"></script>
 <script src="js/collect.js"></script>
 <script src="js/bag.js"></script>
-<script src="js/tales.js"></script><script src="js/money.js"></script><script src="js/market.js"></script><script src="js/friends.js"></script><script src="js/lore.js"></script><script src="js/wiki.js"></script>
+<script src="js/tales.js"></script><script src="js/money.js"></script><script src="js/market.js"></script><script src="js/bank.js"></script><script src="js/friends.js"></script><script src="js/home.js"></script><script src="js/lore.js"></script><script src="js/wiki.js"></script>
 <script src="js/notice.js"></script>
 <script src="js/online.js"></script>
 <script src="js/ui.js"></script>

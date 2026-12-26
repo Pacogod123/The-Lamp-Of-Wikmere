@@ -21,7 +21,7 @@ const FX = { drain: 'Heals you for 8% of the damage you deal', thorns: 'Attacker
 const RAREOF = Object.fromEntries(Object.entries(UNIQ).map(([id, u]) => [u.boss, id])); for (const id in UNIQ) METAL['q_' + id] = UNIQ[id].c;
 function makeUnique(id) { const u = UNIQ[id], k = KIND[u.kind], t = TIER[u.tier], g = { uid: ++uid, kind: u.kind, tier: u.tier, rarity: u.bind ? 3 : 4, slot: k.slot, bonus: { ...u.b }, q: id, name: u.n, price: u.price }; const m = RARITY[g.rarity].m; if (k.dmg) { g.dmg = Math.round(t.dmg * k.dmg * m); g.spd = k.spd; } if (k.def) g.def = Math.round(t.def * k.def * m); if (u.bind && k.boost) g.boost = [k.boost, boostOf(k, t.lv)]; return g; }
 const oddsNow = (one, dry = 0) => 1 / one * (dry > one * 2 ? 1 + (dry - one * 2) / one : 1); // an honest roll: the same odds every time, until you have waited twice as long as usual
-const rareChance = kind => { const u = UNIQ[RAREOF[kind]]; return u ? oddsNow(u.in, G.dry[kind]) : 0; };
+const rareChance = kind => { const u = UNIQ[RAREOF[kind]]; return u ? oddsNow(u.in, G.dry[kind]) * bossLuck() : 0; };
 const lookOf = g => g ? g.q ? 'q_' + g.q : g.tier : null; // which colours to draw it in
 
 // ---------- how the new gear looks ----------

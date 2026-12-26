@@ -40,7 +40,8 @@ const ONLINE = {
   room: { presence(d) { return ONLINE.on && ONLINE.tell({ t: 'p', d }) ? Promise.resolve() : Promise.reject(new Error('offline')); }, onPeers(f) { ONLINE.onP = f; }, onConnection(f) { ONLINE.onC = f; } },
   // saving: at most every two seconds, and always the newest state
   save(s) { this.dirty = s; this.flush(); },
-  flush(now) { if (!this.dirty || !this.on || (!now && Date.now() - this.sentAt < 2000)) return; if (this.tell({ t: 'save', s: JSON.stringify(this.dirty), n: ++this.sn })) { this.dirty = null; this.sentAt = Date.now(); } },
+  pack(s) { let j = JSON.stringify(s); if (j.length > 370000) j = JSON.stringify({ ...s, pms: {}, mlog: [], marks: [] }); return j; }, // a very full bank must never stop the game from saving
+  flush(now) { if (!this.dirty || !this.on || (!now && Date.now() - this.sentAt < 2000)) return; if (this.tell({ t: 'save', s: this.pack(this.dirty), n: ++this.sn })) { this.dirty = null; this.sentAt = Date.now(); } },
   // the title screen
   err(t) { $('sErr').textContent = t; },
   submit() {

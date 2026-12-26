@@ -42,14 +42,14 @@ function updateZones(dt) {
     const s = zones[i], e = s.from; if (s.gone || e.dead || e.area !== G.area) { endZone(s); zones.splice(i, 1); continue; }
     if (s.wait > 0) { s.wait -= dt; continue; } if (!s.ms) { if (s.follow) { s.x = P.x; s.z = P.z; } drawZone(s); } s.at += dt; const f = s.t ? clamp(s.at / s.t, .01, 1) : 1;
     if (s.follow) { s.x = P.x; s.z = P.z; for (const m of s.ms) m.position.set(P.x, over === G.area ? P.y - over.y(P.x, P.z) : 0, P.z); }
-    if (s.v) { s.x += Math.sin(s.va) * s.v * dt; s.z += Math.cos(s.va) * s.v * dt; const y = e.area.y(s.x, s.z); s.ball.position.set(s.x, y, s.z); s.ball.rotation.y += dt * 4; for (const m of s.ms) m.position.set(s.x, y - e.area.y(s.x - 0, s.z) + .02, s.z); if (e.area === over) for (const m of s.ms) { if (s.y0 === undefined) s.y0 = m.geometry.attributes.position.getY(0) - .13; m.position.y = y - s.y0; } if (!P.dead && Math.hypot(P.x - s.x, P.z - s.z) < s.r) { hurtHero(s.dmg, e); s.hit?.(); burst(s.x, y + 1, s.z, s.c || ZR, 14, 4); s.gone = 1; } if (s.at > s.life) s.gone = 1; continue; }
+    if (s.v) { s.x += Math.sin(s.va) * s.v * dt; s.z += Math.cos(s.va) * s.v * dt; const y = e.area.y(s.x, s.z); s.ball.position.set(s.x, y, s.z); s.ball.rotation.y += dt * 4; for (const m of s.ms) m.position.set(s.x, y - e.area.y(s.x - 0, s.z) + .02, s.z); if (e.area === over) for (const m of s.ms) { if (s.y0 === undefined) s.y0 = m.geometry.attributes.position.getY(0) - .13; m.position.y = y - s.y0; } if (!P.dead && Math.hypot(P.x - s.x, P.z - s.z) < s.r) { hurtHero(s.dmg, e, null, true); s.hit?.(); burst(s.x, y + 1, s.z, s.c || ZR, 14, 4); s.gone = 1; } if (s.at > s.life) s.gone = 1; continue; }
     if (!s.live) {
       for (const m of s.ms) if (m.grow) m.scale.set(f, 1, f); if (s.pulse) s.pulse.material.opacity = .14 + f * .36; if (s.at < s.t) continue;
       if (s.follow) { s.done?.(s.x, s.z); s.gone = 1; continue; }
-      if (s.dmg0 !== 0) { const near = Math.hypot(P.x - s.x, P.z - s.z) < 26; if (near) { boomZone(s); if (!calm) cam.shake = Math.max(cam.shake, s.quiet ? .15 : .42); } if (!P.dead && inZone(s, P.x, P.z)) { hurtHero(s.dmg, e, s.how); s.hit?.(); } } s.done?.(s.x, s.z);
+      if (s.dmg0 !== 0) { const near = Math.hypot(P.x - s.x, P.z - s.z) < 26; if (near) { boomZone(s); if (!calm) cam.shake = Math.max(cam.shake, s.quiet ? .15 : .42); } if (!P.dead && inZone(s, P.x, P.z)) { hurtHero(s.dmg, e, s.how, true); s.hit?.(); } } s.done?.(s.x, s.z);
       if (s.life) { s.live = 1; s.at = 0; s.tk = .6; for (const m of s.ms) if (m.grow) m.visible = false; else if (m.material.opacity < .5) m.material.opacity = .34; } else s.gone = 1; continue;
     }
-    if ((s.tk -= dt) <= 0) { s.tk = .6; if (!P.dead && inZone(s, P.x, P.z)) { hurtHero(s.dot, e); s.hit?.(); } burst(s.x + rr(-1, 1) * s.r * .6, e.area.y(s.x, s.z) + .2, s.z + rr(-1, 1) * s.r * .6, s.c || ZR, 2, 1.6); } if (s.at > s.life) s.gone = 1;
+    if ((s.tk -= dt) <= 0) { s.tk = .6; if (!P.dead && inZone(s, P.x, P.z)) { hurtHero(s.dot, e, null, true); s.hit?.(); } burst(s.x + rr(-1, 1) * s.r * .6, e.area.y(s.x, s.z) + .2, s.z + rr(-1, 1) * s.r * .6, s.c || ZR, 2, 1.6); } if (s.at > s.life) s.gone = 1;
   }
 }
 function boomZone(s) { const y = s.from.area.y(s.x, s.z), c = s.boom || '#cbb89a'; if (!s.quiet) sfx('slam'); const p = (x, z, n) => burst(x, y + .2, z, c, n, 5); if (s.sh === 'line') for (let k = 0; k < 5; k++) p(s.x + Math.sin(s.a) * s.len * (k + .5) / 5, s.z + Math.cos(s.a) * s.len * (k + .5) / 5, 5); else if (s.sh === 'cone') for (let k = 0; k < 5; k++) { const a = s.a + s.half * (k / 2 - 1) * .8; p(s.x + Math.sin(a) * s.r * .65, s.z + Math.cos(a) * s.r * .65, 5); } else if (s.sh === 'circle') p(s.x, s.z, 18); else for (let k = 0; k < 10; k++) { const a = k * .628, r = ((s.r0 || 2) + s.r) / 2; p(s.x + Math.sin(a) * r, s.z + Math.cos(a) * r, 4); } }
@@ -223,12 +223,12 @@ function bossFrame(e, dt) { // every frame, for whoever is watching. True while 
   if (e.leap) { const l = e.leap; l.t += dt / l.dur; const q = clamp(l.t, 0, 1); if (e.away <= 0 || !e.away) e.lift = Math.sin(q * Math.PI) * l.h; if (l.own) { e.x = lerp(l.a[0], l.b[0], q); e.z = lerp(l.a[1], l.b[1], q); } if (q >= 1) { e.leap = null; if (l.own) { [e.x, e.z] = l.b; e.steps = null; e.path = []; } if (!(e.away > 0)) e.lift = 0; } return l.own; }
   return e.away > 0;
 }
-function resetBoss(e) { clearZones(e); for (const m of e.area.ents) if (m.minion && m.boss === e && !m.dead) m.dead = 2.01; if (e.aura) { scene.remove(e.aura); e.aura = null; } Object.assign(e, { ft: null, done: {}, sty: null, leap: null, away: 0, lift: 0, mirror: 0, wards: null, wardT: 0, cast: null, auraC: null }); }
+function resetBoss(e) { clearZones(e); for (const m of e.area.ents) if (m.minion && m.boss === e && !m.dead) m.dead = 2.01; if (e.aura) { scene.remove(e.aura); e.aura = null; } Object.assign(e, { ft: null, done: {}, sty: null, leap: null, away: 0, lift: 0, mirror: 0, wards: null, wardT: 0, cast: null, auraC: null, ca: null }); }
 function strikeFoe(e, v, h) { // your hit, after armour, shields and mirrors
   if (e.frozen) { if (!(e.told > G.time)) { e.told = G.time + 8; log('He is frozen solid. Light all four braziers first!', '#8fd0ff'); } floater(e, 'frozen', 'miss'); return -1; } if (hasFx('giant')) v *= 1 + .35 * clamp((e.d.lvl - 40) / 65, 0, 1); if (hasFx('finish') && e.hp < e.max / 3) v *= 1.3;
   if (e.away > 0) { floater(e, 'out of reach', 'miss'); return -1; } if (guarded(e)) { if (!(e.told > G.time)) { e.told = G.time + 9; log(`${e.name} is shielded. Defeat the helpers first!`, '#8fd0ff'); } v *= .2; }
-  if (e.mirror > 0) { v *= .3; hurtHero(e.d.slam[2] * .3, e); if (!(e.told > G.time)) { e.told = G.time + 6; log(`Your hits come back at you. Stop attacking ${e.name}!`, '#ffb08f'); } }
-  const q = foeMult(e.kind, h); if (q < 1 && e.d.boss && !(e.told2 > G.time)) { e.told2 = G.time + 60; log(`${e.name} is tough against ${HURT[h][0].toLowerCase()}. Try ${FOE[e.kind].weak.map(w => HURT[w][0].toLowerCase()).join(' or ')}.`, '#ffe08a'); } return v * q;
+  if (e.mirror > 0) { v *= .3; hurtHero(e.d.slam[2] * .3, e, null, true); if (!(e.told > G.time)) { e.told = G.time + 6; log(`Your hits come back at you. Stop attacking ${e.name}!`, '#ffb08f'); } }
+  const q = foeMult(e.kind, h); if (q < 1 && e.d.boss && !(e.told2 > G.time)) { e.told2 = G.time + 60; log(`${e.name} is tough against ${HURT[h][0].toLowerCase()}. Try ${FOE[e.kind].weak.map(w => HURT[w][0].toLowerCase()).join(' or ')}.`, '#ffe08a'); } return v * q * (e.d.boss ? bossDmg() : 1);
 }
 
 // ---------- what you can find out about a monster ----------
@@ -242,7 +242,7 @@ function foeHtml(k) {
   ${F ? `<h3>Its attacks</h3><ul class="moves2">${F.map(m => `<li><b>${m.n}</b>${m.at || m.once ? `<em>${m.once ? `At ${m.once.map(o => o * 100 + '%').join(' and ')} health` : `Below ${Math.round(m.at * 100)}% health`}</em>` : ''}<p>${m.d}</p><p class="do">${m.h}.</p></li>`).join('')}</ul><p class="gap"><small>Below 30% health it gets furious and attacks faster.</small></p>` : ''}`;
 }
 function drawFoe() {
-  const k = foeKind; $('pt').textContent = MOBS[k].name; body(`${foeHtml(k)}<p class="gap row"><button data-tolog="1">Collection log</button><button data-towiki="1">Where it lives and what it drops</button></p>`); $('pb').querySelector('[data-towiki]').onclick = () => wikiOpen('m:' + k);
+  const k = foeKind; $('pt').textContent = MOBS[k].name; body(`${foeHtml(k)}${BTASK[k] ? `<h3>Boss tasks</h3>${btRows(k)}` : ''}<p class="gap row"><button data-tolog="1">Collection log</button><button data-towiki="1">Where it lives and what it drops</button></p>`); $('pb').querySelector('[data-towiki]').onclick = () => wikiOpen('m:' + k);
   $('pb').querySelector('[data-tolog]').onclick = () => { if (LOG[k]) { lgroup = LOG[k].group; lpage = k; } show('log'); };
 }
 const foeSay = k => FOE[k].weak.length ? `weak to ${FOE[k].weak.map(w => HURT[w][0].toLowerCase()).join(' and ')}` : '';

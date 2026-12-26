@@ -56,6 +56,7 @@ const BOSSLOOT = {
 };
 // everything else: page: [name, group, note, [[trophy, shape, colours, words, one in], ...], bound gear?]
 const FEATS = {
+  ...GFEATS,
   hollow: ['The Hollow', 'feats', 'Open the last chest in the Hollow', [['Shard of the deep', 'gem', ['#b88aff'], 'The dark in it moves.', 15], ['Seven-light lantern', 'jar', ['#ffe08a', '#5a4a6a'], 'All seven, in one little jar.', 45]], ['deeplight', 'amulet', 'comet', 'Light of the Deep', '#ffe08a', { hp: 1, leech: 1, armour: 1 }, 75]],
   raid: ['The Vault of Echoes', 'feats', 'Open the echo chest', [['Humming pebble', 'stone', ['#5fe8c8'], 'Put it to your ear.', 12], ['Snapped vault key', 'key', [], 'It was like that when you found it.', 35], ["Wyrm's milk tooth", 'fang', ['#d8fff0', '#2f6a68'], 'She was little once.', 70]], ['echoband', 'ring', 'comet', 'Band of Echoes', '#5fe8c8', { power: 1, crit: 1, hp: 1 }, 55]],
   ring: ['Proving rings', 'feats', 'Win all five waves in a proving ring', [["Champion's cup", 'cup', ['#ffd45a', '#c9483a'], 'Engraved with somebody else’s name.', 12], ['Splinter of the ring', 'tool', ['#c98f5a', '#7a5236'], 'From the post you hid behind.', 28]], ['champhelm', 'helm', 'star', "Champion's Helm", '#ffd45a', { power: 1, armour: 1 }, 40]],
@@ -92,14 +93,14 @@ const LOG = {}, LKEY = {}; // LOG: a page for each source. LKEY: what each entry
   } else if (TROPHY[k]) { page(k, m.name, 'mob', 'Defeated', m.lvl); trophy(k, 't_' + k, TROPHY[k], 250, 30 + m.lvl * 9); pet(k, k); }
   for (const [k, [n, group, how, l, gear]] of Object.entries(FEATS)) {
     page(k, n, group, how); if (k === 'course0') { CUPS.forEach(([cn, c, t], i) => trophy(k, 'c_' + i, [cn, 'ribbon', [c], `For beating the clock in ${t}.`], 1, 60 + i * 80, { once: 1, on: 'course' + i, how: `Beat the clock in ${t}` })); }
-    l.forEach((t, i) => trophy(k, 'f_' + k + i, t, t[4], group === 'skills' ? (i ? 900 : 250) : Math.min(1600, 16 * t[4]))); if (gear) relic(k, ...gear.slice(0, 6), gear[6]);
+    l.forEach((t, i) => trophy(k, 'f_' + k + i, t, t[4], group === 'skills' ? (i ? 900 : 250) : Math.min(1600, 16 * t[4]), group === 'guild' ? { how: `Buy it for ${GCOST[i]} guild points`, own: 1 } : undefined)); if (gear) for (const g of Array.isArray(gear[0]) ? gear : [gear]) relic(k, ...g.slice(0, 6), g[6], group === 'guild' ? { how: `Buy it for ${gearCost(g[0])} guild points`, own: 1 } : undefined);
     if (k === 'ring') [0, 1].forEach(i => trophy(k, 'r_' + i, [`${RINGS_AT[i]} belt`, 'badge', [['#c9483a', '#d8a04a', '#6fb8e0'][i], '#ffd45a'], `For holding the ring in ${RINGS_AT[i]}.`], 1, 150 + i * 200, { once: 1, on: 'ring' + i, how: `Hold the ring in ${RINGS_AT[i]}` }));
     if (k === 'raid') for (const q in VRARE) put(k, 'u_' + q, { t: 'gear', q, n: UNIQ[q].n, one: UNIQ[q].in, own: 1, mega: 1 });
     if (k === 'week') put(k, 'm_steed', { t: 'mount', n: 'Star steed', one: 25, own: 1 }); pet(k, k);
   }
   page('gift', "Dot's rewards", 'feats', 'Fill your log and see Dot in Merrowfair'); for (const [at, ...g] of GIFTS) relic('gift', ...g, 0, { how: `Fill ${at} places`, gift: at });
 }
-const LGROUPS = { boss: 'Bosses', mob: 'Monsters', feats: 'Adventures', skills: 'Skills' }, LSRC = {};
+const LGROUPS = { boss: 'Bosses', mob: 'Monsters', feats: 'Adventures', guild: 'Guilds', skills: 'Skills' }, LSRC = {};
 for (const e of Object.values(LKEY)) if (!e.own && e.one) (LSRC[e.on || e.src] ||= []).push(e);
 
 // ---------- finding things ----------

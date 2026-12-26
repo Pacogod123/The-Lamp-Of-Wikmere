@@ -1,8 +1,8 @@
 // The bag: a window of its own that can stay open beside the bank, a shop, the market or a trade. Also item pop-ups, dragging, clicking away from menus, and the size of the chat box.
 let bagOpen = false, bagAuto = false, bagPin = false, uiDown = false, opened = null, dragI = null, noClick = false;
 const pref = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('wickmere-' + k)); localStorage.setItem('wickmere-' + k, JSON.stringify(v)); } catch { } return null; };
-const WITHBAG = { bank: ['Click to store', 'Click to put it in the bank'], shop: ['Click to sell', 'Click to sell'], market: ['Click to see its price', 'Click to see what it sells for'], trade: ['Click to offer', 'Click to offer it'] };
-const STATIONS = ['bank', 'shop', 'market', 'plot', 'build', 'ways']; // these close when you walk away from them
+const WITHBAG = { bank: ['Click to store', 'Click to put it in the bank'], shop: ['Click to sell', 'Click to sell'], market: ['Click to see its price', 'Click to see what it sells for'], trade: ['Click to offer', 'Click to offer it'], pouch: ['Click runes to put them in', 'Click to put it in the pouch'] };
+const STATIONS = ['bank', 'shop', 'market', 'plot', 'build', 'ways', 'ports']; // these close when you walk away from them
 const DOLL = ['amulet', 'helm', 'ring', 'weapon', 'armour', 'shield', '', 'legs', 'boots'], GHOST = { weapon: 'sword', helm: 'helm', armour: 'armour', legs: 'legs', boots: 'boots', shield: 'shield', amulet: 'amulet', ring: 'ring' };
 const nameOf = s => s.gear ? s.gear.name : ITEMS[s.id].name;
 
@@ -18,10 +18,10 @@ function drawBag() {
     <div class="grid baggrid">${Array.from({ length: Math.max(BAG, used) }, (_, i) => slotHtml(G.bag[i], i).replace('<img ', '<img draggable="false" ')).join('')}</div>
     <footer><span class="coinline"><img src="${ICON.coins}" alt="Coins">${G.coins.toLocaleString()}</span><em>${w ? w[0] : 'Right-click for more'}</em><button data-sort="bag">Sort</button></footer>`;
 }
-function sortItems(l) { // tools, then food and potions, then gear, then everything else; loose stacks are put together
+function sortItems(l, big = l === G.bank) { // tools, then food and potions, then gear, then everything else; loose stacks are put together
   const out = [], rank = s => s.gear ? 2 : TOOLS[s.id] || ITEMS[s.id].cat === 'tool' ? 0 : ITEMS[s.id].heal || ITEMS[s.id].buff || ITEMS[s.id].sip ? 1 : ITEMS[s.id].quest ? 9 : ITEMS[s.id].bind ? 8 : 3, sum = {};
   for (const s of l) if (s.gear) out.push(s); else sum[s.id] = (sum[s.id] || 0) + s.n;
-  for (const id in sum) for (let n = sum[id], m = l === G.bank ? Infinity : ITEMS[id].stack; n > 0; n -= m) out.push({ id, n: Math.min(n, m) });
+  for (const id in sum) for (let n = sum[id], m = big ? Infinity : ITEMS[id].stack; n > 0; n -= m) out.push({ id, n: Math.min(n, m) });
   out.sort((a, b) => rank(a) - rank(b) || (a.gear ? Object.keys(SLOTS).indexOf(a.gear.slot) - Object.keys(SLOTS).indexOf(b.gear.slot) || gearValue(b.gear) - gearValue(a.gear) : ITEMS[a.id].cat.localeCompare(ITEMS[b.id].cat) || ITEMS[a.id].name.localeCompare(ITEMS[b.id].name))); l.splice(0, l.length, ...out);
 }
 function swapItems(l, i, j) { if (i === j || !l[i]) return; if (l[j]) [l[i], l[j]] = [l[j], l[i]]; else l.push(...l.splice(i, 1)); sfx('step'); changed(); }
@@ -59,14 +59,15 @@ function dragEnd(e) {
   const D = dragI; dragI = null; $('ghost').hidden = true; if (!D?.on) return; noClick = true; setTimeout(() => { noClick = false; }, 0); if (e.type !== 'pointerup') return;
   const at = document.elementFromPoint(e.clientX, e.clientY); if (!at) return; const slot = at.closest('[data-bag],[data-bank],[data-worn]'), d = slot?.dataset || {}, inBag = at.closest('#bagw'), inPanel = at.closest('#panel');
   if (D.k === 'bag') { const i = G.bag.indexOf(D.s); if (i < 0) return;
-    if (d.bag !== undefined) swapItems(G.bag, i, +d.bag); else if (at.closest('.doll')) { if (D.s.gear) act(() => { const k = G.bag.indexOf(D.s); if (k >= 0) useSlot(k); }); }
-    else if (inPanel && openPanel === 'bank') store(i, 0); else if (inPanel && WITHBAG[openPanel]) bagClick(i, e); else if (at === canvas) { if (D.s.id && ITEMS[D.s.id].quest) return log('You need that for your story. It stays in your bag.'); if (bound(D.s)) return log('That is special. Right-click it if you really want to drop it.'); act(() => { const k = G.bag.indexOf(D.s); if (k >= 0) dropSlot(k); }); } }
-  if (D.k === 'bank') { const i = G.bank.indexOf(D.s); if (i < 0) return; if (inBag) fetchBank(i, bankN); else if (d.bank !== undefined) swapItems(G.bank, i, +d.bank); }
+    if (d.bag !== undefined) G.bag[+d.bag]?.id === 'runepouch' && D.s.id && isRune(D.s.id) ? pouchPut(D.s.id) : swapItems(G.bag, i, +d.bag); else if (at.closest('.doll')) { if (D.s.gear) act(() => { const k = G.bag.indexOf(D.s); if (k >= 0) useSlot(k); }); }
+    else if (inPanel && openPanel === 'bank') { const t = at.closest('[data-bt]'); if (t && +t.dataset.bt >= 0) bk.tab = +t.dataset.bt; store(i, 0); } else if (inPanel && WITHBAG[openPanel]) bagClick(i, e); else if (at === canvas) { if (D.s.id && ITEMS[D.s.id].quest) return log('You need that for your story. It stays in your bag.'); if (bound(D.s)) return log('That is special. Right-click it if you really want to drop it.'); act(() => { const k = G.bag.indexOf(D.s); if (k >= 0) dropSlot(k); }); } }
+  if (D.k === 'bank') { const i = G.bank.indexOf(D.s); if (i < 0) return; const tb = at.closest('[data-bt],#bkNew'); if (inBag) fetchBank(i, bk.n); else if (tb) { const t = tb.id ? newTab() : +tb.dataset.bt; if (t >= 0 && !(tb.id && !t)) toTab(D.s, t); } else if (d.bank !== undefined) { const o = G.bank[+d.bank], a = tabOf(D.s), b = o && tabOf(o); if (o && a !== b) { if (b) D.s.t = b; else delete D.s.t; } swapItems(G.bank, i, +d.bank); } }
   if (D.k === 'worn' && inBag && !at.closest('.doll')) act(() => unequip(D.w));
 }
 function bagClick(i, e) { // what a click on something in your bag does depends on what else is open
   const s = G.bag[i]; if (!s) return;
-  if (openPanel === 'bank') store(i, bankN);
+  if (openPanel === 'bank') store(i, bk.n);
+  else if (openPanel === 'pouch') s.id && isRune(s.id) ? pouchPut(s.id) : s.id === 'runepouch' ? show(null) : log('Only runes fit in the pouch.');
   else if (openPanel === 'trade') { if (bound(s)) return note('You cannot trade that.'); NET.change(t => { if (t.items.length >= 8) return note('Eight items at a time.'); if (s.gear) { if (!t.items.some(q => q.gear === s.gear)) t.items.push({ gear: s.gear }); } else { const q = t.items.find(q => q.id === s.id), left = count(s.id) - (q?.n || 0), n = e.shiftKey ? 1 : Math.min(left, s.n); if (left > 0) q ? q.n += n : t.items.push({ id: s.id, n }); } }); }
   else if (openPanel === 'shop') sellHere(s, 1);
   else if (openPanel === 'market') { if (bound(s) || (s.id && !TRADE.includes(s.id))) return log("The market doesn't trade that."); Object.assign(mk, { tab: 'mine', r: 0, p: 0, say: '', side: 'sell', g: s.gear ? s.gear.uid : null, id: s.gear ? null : s.id, n: s.gear ? 1 : count(s.id) }); PANELS.market.draw(); }

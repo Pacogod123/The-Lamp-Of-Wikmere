@@ -1,7 +1,7 @@
 // The market: browse and search, buy and sell at once, make offers and change them, deals from travelling traders, and offers from other players.
 const mk = { tab: 'browse', c: 'all', q: '', sort: 'name', only: '', id: null, g: null, r: 0, n: 1, p: 0, side: 'buy', edit: null, bulk: -1 };
 const TRADERS = ['Zafira', 'Old Tobbe', 'Kasimir', 'Lune', 'Brannoc', 'Ysolde', 'Pim', 'Mother Agnes', 'Haldor', 'Seraphine', 'Quill', 'Tamo', 'Greta', 'Nikolai', 'Wren', 'Osric'];
-const coinsT = n => Math.round(n).toLocaleString('en-US'), short = n => n >= 1e7 ? (n / 1e6).toFixed(0) + 'M' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e5 ? (n / 1e3).toFixed(0) + 'K' : coinsT(n);
+const coinsT = n => Math.round(n).toLocaleString('en-US'), short = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e7 ? (n / 1e6).toFixed(0) + 'M' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e5 ? (n / 1e3).toFixed(0) + 'K' : coinsT(n);
 const world = id => id.includes('.') ? 0 : priceAt(id, 'x'), here = () => town && town !== 'far', isGear = id => !!id && id.includes('.');
 const chg = id => { const m = G.market[id], h = m.h[Math.max(0, m.h.length - 6)] || m.p; return Math.round((m.p / h - 1) * 100); }, chgT = v => `<em class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${v > 0 ? '+' : ''}${v}%</em>`;
 const tradeXp = (c, f) => addSkill('trade', Math.min(c * f / MONEY, 60 + L('trade') * 25)), mlog = (t, name, n, c, who) => { G.mlog = [{ t: Date.now(), k: t, name, n, c, who }, ...(G.mlog || [])].slice(0, 60); };
