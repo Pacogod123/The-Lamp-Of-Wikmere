@@ -55,6 +55,7 @@ const BOSSLOOT = {
 // everything else: page: [name, group, note, [[trophy, shape, colours, words, one in], ...], bound gear?]
 const FEATS = {
   hollow: ['The Hollow', 'feats', 'Open the last chest in the Hollow', [['Shard of the deep', 'gem', ['#b88aff'], 'The dark in it moves.', 6], ['Seven-light lantern', 'jar', ['#ffe08a', '#5a4a6a'], 'All seven, in one little jar.', 18]], ['deeplight', 'amulet', 'comet', 'Light of the Deep', '#ffe08a', { hp: 1, leech: 1, armour: 1 }, 30]],
+  raid: ['The Vault of Echoes', 'feats', 'Open the echo chest', [['Humming pebble', 'stone', ['#5fe8c8'], 'Put it to your ear.', 5], ['Snapped vault key', 'key', [], 'It was like that when you found it.', 14], ["Wyrm's milk tooth", 'fang', ['#d8fff0', '#2f6a68'], 'She was little once.', 28]], ['echoband', 'ring', 'comet', 'Band of Echoes', '#5fe8c8', { power: 1, crit: 1, hp: 1 }, 22]],
   ring: ['Proving rings', 'feats', 'Win all five waves in a proving ring', [["Champion's cup", 'cup', ['#ffd45a', '#c9483a'], 'Engraved with somebody else’s name.', 6], ['Splinter of the ring', 'tool', ['#c98f5a', '#7a5236'], 'From the post you hid behind.', 14]], ['champhelm', 'helm', 'star', "Champion's Helm", '#ffd45a', { power: 1, armour: 1 }, 20]],
   map: ['Treasure maps', 'feats', 'Dig up treasure with a map', [["Navigator's compass", 'badge', ['#3f7fae'], 'Points at whatever you want most.', 7], ['Message in a bottle', 'jar', ['#efe0b8', '#8fd0b8'], '"If found, please send lunch."', 12], ['Jewelled parrot', 'doll', ['#3fae6a', '#ffb43d'], 'It says rude things in the dark.', 25]]],
   bounty: ['Bounty contracts', 'feats', 'Finish contracts for a bounty captain', [["Captain's medal", 'ribbon', ['#c9483a', '#ffd45a'], 'For services to the peace.', 12], ['Wanted poster', 'scroll', [], 'The drawing is not flattering.', 25]], ['huntring', 'ring', 'cobalt', "Bounty Hunter's Band", '#5f8fd8', { crit: 1, power: 1 }, 40]],
@@ -84,13 +85,14 @@ const LOG = {}, LKEY = {}; // LOG: a page for each source. LKEY: what each entry
   const trophy = (id, key, [n, shape, c, words], one, worth, more) => { ITEMS[key] = { name: n, desc: words, stack: 99, price: 0, cat: 'trophy', shape: [shape, ...c], bind: 1, worth }; put(id, key, { t: 'item', n, one, ...more }); };
   const relic = (id, q, kind, tier, n, c, b, one, more) => { UNIQ[q] = { boss: '', in: one || 1, kind, tier, n, c, fx: null, b: val(tier, b), price: 0, bind: 1 }; METAL['q_' + q] = CLOTH['q_' + q] = HIDE['q_' + q] = c; put(id, 'b_' + q, { t: 'gear', q, n, one, ...more }); };
   const pet = (id, key) => PETS[key] && put(id, 'p_' + key, { t: 'pet', n: PETS[key][0], pet: key, one: MOBS[key] ? PETIN(key) : 0, own: 1 });
-  for (const [k, m] of Object.entries(MOBS)) if (m.boss) {
+  for (const [k, m] of Object.entries(MOBS)) if (m.raid) continue; else if (m.boss) {
     const [n, s, c, q, kind, tier, gn, gc, b] = BOSSLOOT[k]; page(k, m.name, 'boss', 'Defeated', m.lvl); trophy(k, 't_' + k, [n, s, c, `Taken from ${m.name}.`], 5, 100 + m.lvl * 14); relic(k, q, kind, tier, gn, gc, b, 14); const u = RAREOF[k]; if (u) put(k, 'u_' + u, { t: 'gear', q: u, n: UNIQ[u].n, one: UNIQ[u].in, own: 1, mega: 1 }); pet(k, k);
   } else if (TROPHY[k]) { page(k, m.name, 'mob', 'Defeated', m.lvl); trophy(k, 't_' + k, TROPHY[k], 90, 30 + m.lvl * 9); pet(k, k); }
   for (const [k, [n, group, how, l, gear]] of Object.entries(FEATS)) {
     page(k, n, group, how); if (k === 'course0') { CUPS.forEach(([cn, c, t], i) => trophy(k, 'c_' + i, [cn, 'ribbon', [c], `For beating the clock in ${t}.`], 1, 60 + i * 80, { once: 1, on: 'course' + i, how: `Beat the clock in ${t}` })); }
     l.forEach((t, i) => trophy(k, 'f_' + k + i, t, t[4], group === 'skills' ? (i ? 900 : 250) : 40 * t[4])); if (gear) relic(k, ...gear.slice(0, 6), gear[6]);
     if (k === 'ring') [0, 1].forEach(i => trophy(k, 'r_' + i, [`${RINGS_AT[i]} belt`, 'badge', [['#c9483a', '#d8a04a', '#6fb8e0'][i], '#ffd45a'], `For holding the ring in ${RINGS_AT[i]}.`], 1, 150 + i * 200, { once: 1, on: 'ring' + i, how: `Hold the ring in ${RINGS_AT[i]}` }));
+    if (k === 'raid') for (const q in VRARE) put(k, 'u_' + q, { t: 'gear', q, n: UNIQ[q].n, one: UNIQ[q].in, own: 1, mega: 1 });
     if (k === 'week') put(k, 'm_steed', { t: 'mount', n: 'Star steed', one: 12, own: 1 }); pet(k, k);
   }
   page('gift', "Dot's rewards", 'feats', 'Fill your log and see Dot in Merrowfair'); for (const [at, ...g] of GIFTS) relic('gift', ...g, 0, { how: `Fill ${at} places`, gift: at });
@@ -123,7 +125,7 @@ function logRestore(s) { // also brings older saves along: what you already had 
 // ---------- Dot, who keeps the log ----------
 function spares() { // more than one of the same thing, counting what you wear and what is in the bank
   const out = []; let sum = 0; const have = {}; for (const s of G.bank) { const k = s.gear ? s.gear.q && 'b_' + s.gear.q : s.id; if (LKEY[k]) have[k] = (have[k] || 0) + (s.n || 1); } for (const g of Object.values(G.gear)) if (g?.q && LKEY['b_' + g.q]) have['b_' + g.q] = (have['b_' + g.q] || 0) + 1;
-  for (const s of G.bag) { const k = s.gear ? s.gear.q && UNIQ[s.gear.q].bind && 'b_' + s.gear.q : ITEMS[s.id].bind && s.id; if (!k) continue; const own = s.n || 1, n = have[k] ? own : own - 1; have[k] = (have[k] || 0) + own; if (n > 0) { const w = s.gear ? 250 + TIER[s.gear.tier].lv * 350 : ITEMS[k].worth; out.push([s, n]); sum += n * w; } }
+  for (const s of G.bag) { const k = s.gear ? s.gear.q && UNIQ[s.gear.q].bind && 'b_' + s.gear.q : ITEMS[s.id].bind && LKEY[s.id] && s.id; if (!k) continue; const own = s.n || 1, n = have[k] ? own : own - 1; have[k] = (have[k] || 0) + own; if (n > 0) { const w = s.gear ? 250 + TIER[s.gear.tier].lv * 350 : ITEMS[k].worth; out.push([s, n]); sum += n * w; } }
   return [out, Math.round(sum)];
 }
 function keeperChoices() {

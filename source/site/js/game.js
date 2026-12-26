@@ -30,7 +30,7 @@ const MOOD = {
 };
 scene.fog = new THREE.Fog('#000', 30, 90); scene.background = new THREE.Color('#000');
 const mood = { lamp: 1, dir: new V3(...MOOD.dusk.dir) };
-const moodKey = () => G.area === barrow ? 'barrow' : G.area === hollow ? 'hollow' : REG[landAt(P.x, P.z)].mood || (G.stage >= 10 ? 'dawn' : 'dusk');
+const moodKey = () => G.area === barrow ? 'barrow' : G.area === hollow ? 'hollow' : G.area === vault ? 'vault' : REG[landAt(P.x, P.z)].mood || (G.stage >= 10 ? 'dawn' : 'dusk');
 function blendMood(t) {
   const m = MOOD[moodKey()], C = c => new THREE.Color(c);
   scene.background.lerp(C(m.sky), t); scene.fog.color.copy(scene.background); scene.fog.near = lerp(scene.fog.near, m.near, t); scene.fog.far = lerp(scene.fog.far, m.far, t);
@@ -208,7 +208,7 @@ function dropRare(e) { // the big one: every boss with a mega rare has its own
   G.dry[e.kind] = 0; G.rares[id] = (G.rares[id] || 0) + 1; logAdd('u_' + id); const g = makeUnique(id); dropLoot(e.x, e.z + .5, { gear: g }); burst(e.x, e.y + 2, e.z, UNIQ[id].c, 90, 10); setTimeout(() => { banner(g.name, 'Mega rare drop!'); sfx('quest'); }, 1500); log(`Mega rare drop: ${g.name}!`, RARITY[4].c); NET.found(id);
 }
 function killMob(e, theirs, by) {
-  if (e.dead) return; NET.killed(e, theirs); const mine = !theirs || (e.mine || 0) > e.max * .04 || !!(by && inParty(by) && nearMate(by) && !P.dead && e.area === G.area); e.mine = 0; hollowKill(e);
+  if (e.dead) return; NET.killed(e, theirs); const mine = !theirs || (e.mine || 0) > e.max * .04 || !!(by && inParty(by) && nearMate(by) && !P.dead && e.area === G.area); e.mine = 0; hollowKill(e); raidKill(e);
   if (!mine) { e.dead = .001; e.hp = 0; e.act = -1; if (P.goal?.e === e) P.goal = null; return; }
   const d = e.d; e.dead = .001; e.hp = 0; e.act = -1; G.kills[e.kind] = (G.kills[e.kind] || 0) + 1; sfx(d.boss ? 'bossdie' : 'die'); if (P.goal?.e === e) P.goal = null;
   const lucky = praying('luck') && Math.random() < .2; if (lucky) { floater(P, 'Double drops!', 'crit'); }
@@ -224,7 +224,7 @@ function hurtHero(v, from, how) {
   G.hp -= n; P.hurtT = 0; P.flash = .14; floater(P, n, 'ouch'); sfx('ouch'); if (!calm) cam.shake = Math.max(cam.shake, .2); hurtFlash();
   if (G.hp <= 0 && hasFx('phoenix') && !(G.phx > 0)) { G.phx = 300; G.hp = Math.round(stats().max * .5); banner('The Last Light flares', 'It saves you, this once'); sfx('lamp'); burst(P.x, P.y + 1, P.z, '#ffe9a0', 70, 8); changed(); }
   if (G.hp <= 0 && praying('second') && G.faith >= 1) { G.hp = Math.round(stats().max * .25); G.faith = 0; G.pray = []; banner('Second chance', 'Your prayers held, just this once'); sfx('lamp'); burst(P.x, P.y + 1, P.z, '#fff3c4', 50, 6); changed(); }
-  if (G.hp <= 0) { rideOff(); G.pray = []; G.hp = 0; P.dead = .001; P.goal = P.job = P.vault = null; P.path = []; sfx('die'); const lost = Math.floor(G.coins * .1); G.coins -= lost; setTimeout(() => fade(() => { G.hp = stats().max; P.dead = 0; travel(over, 0, 25.5); over.ents.concat(barrow.ents, hollow.ents).forEach(calmDown); log(`You wake beside the lamp tower.${lost ? ` You lost ${lost} coins. Coins in the bank are safe.` : ''}`, '#ffb08f'); save(); }, `${from?.name || 'The dark'} got the better of you`), 1100); }
+  if (G.hp <= 0) { rideOff(); G.pray = []; G.hp = 0; P.dead = .001; P.goal = P.job = P.vault = null; P.path = []; sfx('die'); const lost = G.area === vault ? 0 : Math.floor(G.coins * .1); G.coins -= lost; setTimeout(() => fade(() => { G.hp = stats().max; P.dead = 0; if (RAID.on && G.area === vault) { vault.ents.forEach(calmDown); return raidDeath(); } travel(over, 0, 25.5); over.ents.concat(barrow.ents, hollow.ents).forEach(calmDown); log(`You wake beside the lamp tower.${lost ? ` You lost ${lost} coins. Coins in the bank are safe.` : ''}`, '#ffb08f'); save(); }, `${from?.name || 'The dark'} got the better of you`), 1100); }
   if (!P.goal && !P.dead && !P.path.length && !keysMove() && from?.type === 'mob') P.goal = { e: from };
 }
 // experience for damage: trains whatever you are fighting with
@@ -309,7 +309,7 @@ function updateHero(dt) { // every frame: timers, health, and the picture
   const s = stats(); P.hurtT += dt; for (const k in G.cd) if (G.cd[k] > 0) G.cd[k] -= dt; for (const k in G.buff) if (G.buff[k] > 0) { G.buff[k] -= dt; if (G.buff[k] <= 0) { log(`Your ${ITEMS[BUFFS[k][1]].name.toLowerCase()} has worn off.`); changed(); } }
   if (hasFx('mend') && !P.dead) G.hp = Math.min(s.max, G.hp + s.max * .006 * dt);
   if (buffed('regen') && !P.dead) G.hp = Math.min(s.max, G.hp + s.max * .014 * dt);
-  if (G.pray.length) { G.faith -= dt * G.pray.reduce((n, id) => n + PRAY[id].cost, 0) * .1; if (praying('mend') && G.hp < s.max && !P.dead) G.hp = Math.min(s.max, G.hp + s.max * .012 * dt); if (G.faith <= 0) { G.faith = 0; G.pray = []; sfx('unpray'); log('You are out of prayer points. Pray at a shrine, bury bones or drink a prayer potion.', '#ffb08f'); changed(); } }
+  if (G.pray.length) { G.faith -= dt * G.pray.reduce((n, id) => n + PRAY[id].cost, 0) * (hasFx('calm') ? .067 : .1); if (praying('mend') && G.hp < s.max && !P.dead) G.hp = Math.min(s.max, G.hp + s.max * .012 * dt); if (G.faith <= 0) { G.faith = 0; G.pray = []; sfx('unpray'); log('You are out of prayer points. Pray at a shrine, bury bones or drink a prayer potion.', '#ffb08f'); changed(); } }
   let moving = 0, act = -1, verb; const running = !!P.ran && G.run;
   if (P.dead) { P.dead = Math.min(.7, P.dead + dt); P.steps = null; }
   else if (P.vault) { const v = P.vault; P.steps = null; v.t += dt / v.dur; const f = clamp(v.t, 0, 1); P.x = lerp(v.a[0], v.b[0], f); P.z = lerp(v.a[1], v.b[1], f); face(P, v.b[0], v.b[1], dt, 20); moving = 1; if (f >= 1) { P.vault = null; v.fn(); } }
@@ -423,7 +423,7 @@ function updateMob(e, dt) {
   animate(e.m, { move: e.move, act: e.act, verb: 'attack', dead: 0, rate: n > 2 ? 1.3 : n > 1 ? 1 : .62 }, G.time, dt);
 }
 function mobTick(e, mobs) { // what a monster decides, once every tick
-  const d = e.d, A = e.area, [hx, hz] = endOf(P), dist = Math.hypot(hx - e.x, hz - e.z), S = styleOf(e), reach = (S.range || 1.5 + d.r) + .2; if (dist > 48 || e.leap || e.away > 0) return;
+  const d = e.d, A = e.area, [hx, hz] = endOf(P), dist = Math.hypot(hx - e.x, hz - e.z), S = styleOf(e), reach = (S.range || 1.5 + d.r) + .2; if (dist > 48 || e.leap || e.away > 0 || e.frozen) return;
   const same = (a, b) => Math.floor(a[0]) === Math.floor(b[0]) && Math.floor(a[1]) === Math.floor(b[1]), taken = p => same(p, [hx, hz]) || mobs.some(o => o !== e && !o.dead && same(p, endOf(o)));
   const step = n => { const st = [[e.x, e.z]]; for (let i = 0; i < n; i++) { const p = nextTile(e, ...st[st.length - 1]); if (!p) break; if (taken(p)) { e.path = []; break; } st.push(p); } if (st.length > 1) e.steps = st; };
   if (e.state === 'idle') { e.wait -= TICK; if (e.wait <= 0 && !e.path.length) { e.wait = rr(3, 9); const a = rr(0, 6.3), r = rr(1, 4), x = e.hx + Math.sin(a) * r, z = e.hz + Math.cos(a) * r; if (A.free(x, z)) e.path = A.path(e.x, e.z, x, z, 1500, true); } step(1);
@@ -438,7 +438,7 @@ function mobTick(e, mobs) { // what a monster decides, once every tick
   if (e.slow > 0 && G.tickN % 2) return; { const at = A.cell(hx, hz); if (!e.path.length || e.at !== at) { e.path = A.path(e.x, e.z, hx, hz, 2500, true); e.at = at; } } const st = [[e.x, e.z]]; for (let i = 0; i < d.tiles; i++) { const l = st[st.length - 1]; let p = nextTile(e, ...l); if (!p) break; if (taken(p)) { e.path = []; p = same(p, [hx, hz]) ? null : around(l); if (!p) break; } st.push(p); if (Math.hypot(p[0] - hx, p[1] - hz) <= reach - .3) break; } if (st.length > 1) e.steps = st;
 }
 function updateNpc(e, dt) { const d = Math.hypot(P.x - e.x, P.z - e.z); if (e.rot0 === undefined) e.rot0 = e.rot; if (d < 5) face(e, P.x, P.z, dt, 4); else e.rot += Math.atan2(Math.sin(e.rot0 - e.rot), Math.cos(e.rot0 - e.rot)) * dt * 2; place3(e); const work = e.id === 'bram' && d > 5; animate(e.m, { move: 0, act: work ? (G.time * .9) % 1.6 < 1 ? (G.time * .9) % 1.6 : -1 : -1, verb: 'chop' }, G.time + e.x, dt); }
-function travel(area, x, z) { G.area = area; over.root.visible = area === over; barrow.root.visible = area === barrow; hollow.root.visible = area === hollow; if (area !== over) rideOff(); Object.assign(P, { x, z, y: area.y(x, z), path: [], goal: null, job: null, steps: null, make: null }); cam.x = x; cam.z = z; cam.y = P.y; lampPool.forEach(l => { l.src = null; l.intensity = 0; }); slams.splice(0).forEach(s => scene.remove(s.a, s.b)); clearZones(); P.held = P.slowT = 0; blendMood(1); actT = 0; drawMap(); changed(); }
+function travel(area, x, z) { G.area = area; over.root.visible = area === over; barrow.root.visible = area === barrow; hollow.root.visible = area === hollow; vault.root.visible = area === vault; if (area !== over) rideOff(); Object.assign(P, { x, z, y: area.y(x, z), path: [], goal: null, job: null, steps: null, make: null }); cam.x = x; cam.z = z; cam.y = P.y; lampPool.forEach(l => { l.src = null; l.intensity = 0; }); slams.splice(0).forEach(s => scene.remove(s.a, s.b)); clearZones(); P.held = P.slowT = 0; blendMood(1); actT = 0; drawMap(); changed(); }
 function lightLamp() {
   take('ember', 1); G.stage = 10; addSkill('fire', 1500); cam.cine = 6; lampTower.flame.visible = true; sfx('lamp'); banner('The Lamp of Wickmere is lit', 'Morning comes back to the hills');
   for (let i = 0; i < 6; i++) setTimeout(() => burst(0, groundY(0, 18) + 7, 18, pick(['#ffd45a', '#ff9a2e', '#fff3c4']), 40, 8), i * 450); changed(); save();
@@ -478,7 +478,7 @@ function updateCamera(dt) {
 function tick(dt) {
   if (G.hold && G.started) return;
   G.time += dt; if (G.started && !G.paused) G.playtime += dt; const go = !G.paused || !G.started;
-  if (go) { nearFight = null; refresh(dt); if (G.started) runTicks(dt); tickMarket(dt); for (const e of [...ents.here]) e.type === 'mob' ? G.started && updateMob(e, dt) : e.type === 'node' ? updateNode(e, dt) : e.type === 'npc' ? updateNpc(e, dt) : e.type === 'folk' ? updateFolk(e, dt) : e.type === 'peer' ? NET.move(e, dt) : e.chest && (e.obj.lid.rotation.x = lerp(e.obj.lid.rotation.x, G.flags[e.id] ? -1.9 : 0, dt * 6)); updateHero(dt); updateSlams(dt); updateZones(dt); updateLoot(dt); updateShots(dt); updateWorld(dt);
+  if (go) { nearFight = null; refresh(dt); if (G.started) runTicks(dt); tickMarket(dt); for (const e of [...ents.here]) e.type === 'mob' ? G.started && updateMob(e, dt) : e.type === 'node' ? updateNode(e, dt) : e.type === 'npc' ? updateNpc(e, dt) : e.type === 'folk' ? updateFolk(e, dt) : e.type === 'peer' ? NET.move(e, dt) : e.chest && (e.obj.lid.rotation.x = lerp(e.obj.lid.rotation.x, G.flags[e.id] ? -1.9 : 0, dt * 6)); updateHero(dt); updateSlams(dt); updateZones(dt); raidTick(dt); updateLoot(dt); updateShots(dt); updateWorld(dt);
     if (G.stage === 6 && count('key')) { advance(7, 60); log('You have the barrow key. The door is far to the north.', '#ffe08a'); }
     if (G.stage === 7 && nearFight?.kind === 'king') { G.stage = 8; changed(); }
     if ((G.stage === 8 || G.stage === 7) && count('ember')) advance(9, 80); }
