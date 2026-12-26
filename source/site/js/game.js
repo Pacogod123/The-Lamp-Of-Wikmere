@@ -221,7 +221,7 @@ function killMob(e, theirs, by) {
   if (!e.minion || Math.random() < .3) { for (const l of rollDrops(e.kind)) dropLoot(e.x + rr(-1, 1), e.z + rr(-1, 1), { ...l, ...(l.id ? { n: l.n * (lucky ? 2 : 1) } : { coins: l.coins * (lucky ? 2 : 1) }) }); const lu = buffed('luck'); if (Math.random() < d.gear[0] * (lu ? 1.5 : 1)) dropLoot(e.x + rr(-1, 1), e.z + rr(-1, 1), { gear: randomGear(d.gear[1], (d.gear[2] || 0) + (lu ? .06 : 0)) }); } dropRare(e); if (!e.minion) { tally('kill:' + e.kind); tally('any'); tally(stats().style); if (PETS[e.kind]) petRoll(e.kind, PETIN(e.kind)); else logRoll(e.kind); }
   slayKill(e);
   if (G.stage === 4 && e.kind === 'wolf' && G.kills.wolf >= 4) advance(5, 20); if (G.stage === 6 && e.kind === 'gulp') dropLoot(e.x, e.z + 1, { id: 'key', n: 1 });
-  if (FIGHTS[e.kind]) resetBoss(e); if (e.kind === 'king') { slams.forEach(s => { s.t = 99; }); if (G.stage === 7 || G.stage === 8) { G.stage = 8; dropLoot(e.x, e.z + 1.5, { id: 'ember', n: 1 }); } } if (d.boss) banner(`${d.name} is defeated`, ''); changed();
+  if (FIGHTS[e.kind]) resetBoss(e); if (e.kind === 'king') { slams.forEach(s => { s.t = 99; }); if (G.stage === 7 || G.stage === 8) { G.stage = 8; dropLoot(e.x, e.z + 1.5, { id: 'ember', n: 1 }); if (!G.flags.kingsaid) { G.flags.kingsaid = 1; setTimeout(() => { if (!P.dead) kingTalk(); }, 2200); } } } if (d.boss) banner(`${d.name} is defeated`, ''); changed();
 }
 function hurtHero(v, from, how, spec) {
   if (P.dead) return; const n = Math.max(1, Math.round(v * slayPain(from) * rr(.8, 1.15) * 48 / (48 + stats().def) * guardMult(how, from) * (from?.weak > G.time ? from.weakBy : 1) * (praying('skin3') ? .76 : praying('skin2') ? .84 : praying('skin1') ? .92 : 1) * (praying('lamp') ? .85 : praying('dawn') ? .9 : 1) * (buffed('aegis') ? .62 : buffed('ward') ? .7 : buffed('stone') ? .8 : 1) * (hasFx('guard') ? .88 : 1)));
@@ -486,6 +486,7 @@ function clickWorld() {
   if (G.paused || P.dead || P.vault) return; aim(); const e = pickEntity(); if (e) return aimAt(e); walkTo();
 }
 function aimAt(e, verb) {
+  if (e.tap && !verb && e.tap(e) !== false) return; // things in the guild halls that react at once
   { if (P.goal?.e !== e || verb) { P.goal = { e, verb }; P.make = null; P.path = []; if (P.job?.act !== 'attack' && P.job?.act !== 'spin') P.job = null; } clickMark(e); }
 }
 function walkTo() {
@@ -493,6 +494,7 @@ function walkTo() {
   const end = P.path[P.path.length - 1]; if (end) clickMark(null, ...end);
 }
 function updateCamera(dt) {
+  if (FILM) return filmCam(dt);
   if (keys.ArrowLeft || keys.KeyQ) { cam.yaw -= dt * 1.9; cam.north = false; } if (keys.ArrowRight || keys.KeyE) { cam.yaw += dt * 1.9; cam.north = false; } if (cam.north) { const a = Math.atan2(Math.sin(-cam.yaw), Math.cos(-cam.yaw)); cam.yaw += a * Math.min(1, dt * 9); if (Math.abs(a) < .004) { cam.yaw = 0; cam.north = false; } } if (keys.ArrowUp) cam.pitch += dt; if (keys.ArrowDown) cam.pitch -= dt;
   cam.pitch = clamp(cam.pitch, .38, 1.35); cam.dist = clamp(cam.dist, 8, 27); let k = 1 - Math.exp(-dt * 9);
   let tx_ = P.x, tz_ = P.z, ty = P.y + 1.2, dist = cam.dist, pitch = cam.pitch;
@@ -506,7 +508,7 @@ function updateCamera(dt) {
 function tick(dt) {
   if (G.hold && G.started) return;
   G.time += dt; if (G.started && !G.paused) G.playtime += dt; const go = !G.paused || !G.started;
-  questTick(dt); if (go) { nearFight = null; refresh(dt); if (G.started) runTicks(dt); tickMarket(dt); for (const e of [...ents.here]) e.type === 'mob' ? G.started && updateMob(e, dt) : e.type === 'node' ? updateNode(e, dt) : e.type === 'npc' ? updateNpc(e, dt) : e.type === 'folk' ? updateFolk(e, dt) : e.type === 'peer' ? NET.move(e, dt) : e.chest && (e.obj.lid.rotation.x = lerp(e.obj.lid.rotation.x, G.flags[e.id] ? -1.9 : 0, dt * 6)); updateHero(dt); updateSlams(dt); updateZones(dt); raidTick(dt); updateLoot(dt); updateShots(dt); updateWorld(dt);
+  questTick(dt); if (go) { nearFight = null; refresh(dt); if (G.started) runTicks(dt); tickMarket(dt); for (const e of [...ents.here]) e.type === 'mob' ? G.started && updateMob(e, dt) : e.type === 'node' ? updateNode(e, dt) : e.type === 'npc' ? updateNpc(e, dt) : e.type === 'folk' ? updateFolk(e, dt) : e.type === 'peer' ? NET.move(e, dt) : e.chest && (e.obj.lid.rotation.x = lerp(e.obj.lid.rotation.x, G.flags[e.id] ? -1.9 : 0, dt * 6)); updateHero(dt); hallTick(dt); updateSlams(dt); updateZones(dt); raidTick(dt); updateLoot(dt); updateShots(dt); updateWorld(dt);
     if (G.stage === 6 && count('key')) { advance(7, 60); log('You have the barrow key. The door is far to the north.', '#ffe08a'); }
     if (G.stage === 7 && nearFight?.kind === 'king') { G.stage = 8; changed(); }
     if ((G.stage === 8 || G.stage === 7) && count('ember')) advance(9, 80); }

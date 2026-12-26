@@ -68,7 +68,7 @@ let questId = '';
 const giver = id => QUESTS[id].npc, giverAt = id => PEOPLE[giver(id)].at || AT[giver(id)];
 const questSpot = id => { // where the arrow points
   if (G.side[id] !== 1 || qdone(id)) return G.area === over ? giverAt(id) : null; const s = qstep(id), [a, b] = questLeftOf(id, s), in_ = typeof s.w === 'string' ? s.w : null; if (s.npc && (!s.need || a >= b)) return npcAt(s.npc);
-  if (G.area === deep) { if (s.look?.[1] === 'tomb') return dpos('tomb', s.look[2], s.look[3]); return null; } if (in_) return DEEPS[in_].door; return s.w || giverAt(id); };
+  if (stepKind(s)) { const e = lookSpot(id); if (e && e.area === G.area) return [e.x, e.z]; if (G.area === deep) return null; } else if (G.area === deep) return null; if (in_) return DEEPS[in_].door; return s.w || giverAt(id); };
 const steps = (x, z) => `${Math.round(Math.hypot(P.x - x, P.z - z))} steps ${dirFrom(x, z)}`;
 function dirFrom(x, z) { const a = (Math.atan2(z - P.z, x - P.x) * 180 / Math.PI + 360) % 360; return ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'][Math.round(a / 45) % 8]; }
 function drawQuests() { $('pt').textContent = questId ? 'Quest' : 'Quests'; if (questId === 'main' || questId === 'main2') return drawQuest(questId); if (questId) return drawQuestPage(questId); drawQuestList(); }

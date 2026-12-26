@@ -6,6 +6,7 @@ const volOf = k => (VOL[k] / 100) ** 1.6 * VOLK[k];
 function setVol(k, v) { if (k) { VOL[k] = clamp(Math.round(v), 0, 100); try { localStorage.setItem('wickmere-vol', JSON.stringify(VOL)); } catch { } } if (!ac) return; const n = ac.currentTime; for (const [g, q] of [[mainG, muted ? 0 : volOf('main')], [musG, volOf('music')], [master, volOf('sfx')], [ambG, volOf('amb')]]) g.gain.setTargetAtTime(q, n, .04); }
 function toggleMute() { muted = !muted; try { localStorage.setItem('wickmere-muted', muted ? '1' : '0'); } catch { } setVol(); if (openPanel === 'menu') { document.activeElement?.blur?.(); PANELS.menu.draw(); } }
 const volHtml = () => `<h3>Sound</h3><div class="vols">${Object.keys(VOL).map(k => `<label for="vl_${k}"><b>${VOLN[k][0]}</b><small>${VOLN[k][1]}</small></label><input type="range" id="vl_${k}" data-vol="${k}" min="0" max="100" step="1" value="${VOL[k]}"><output id="vo_${k}">${VOL[k]}%</output>`).join('')}</div><p class="now"><small id="nowPl">${nowPlaying()}</small></p>`;
+const songIn = k => DEEPS[k].hall ? 'guild' : { cave: 'den', wreck: 'hollow', keep: 'hollow' }[k] || k;
 function volOn() { document.querySelectorAll('[data-vol]').forEach(i => { const k = i.dataset.vol; i.oninput = () => { setVol(k, +i.value); $('vo_' + k).textContent = VOL[k] + '%'; }; i.onchange = () => { if (k === 'sfx' || k === 'main') sfx('coin'); i.blur(); }; }); }
 const nowPlaying = () => muted ? 'Sound is off.' : MUS.on ? `Now playing: ${TRACKS[MUS.on.k].n}` : 'No music right now.';
 
@@ -124,7 +125,7 @@ const SONGAT = { wickmere: 'Wickmere', village: 'Smaller towns', harbour: 'Saltm
 const MUS = { on: null, want: '', since: 0, fight: 0 };
 function songFor() { // which song belongs here right now
   let boss = null; for (const e of ents.here) if (e.type === 'mob' && e.d.boss && !e.dead && !e.minion && (e.state === 'fight' || e.pup) && Math.hypot(e.x - P.x, e.z - P.z) < 30 && !P.dead) boss = e; if (boss) return [TRACKS['b_' + boss.kind] ? 'b_' + boss.kind : 'b_vault', 0]; const A = G.area, was = MUS.on?.k.startsWith('b_') ? 2.4 : 0;
-  if (A === barrow) return ['barrow', was]; if (A === hollow) return ['hollow', was]; if (A === vault) return ['vault', was]; if (A === deep) return [deepAt(P.x), was]; if (A === homeA) return ['home', 0];
+  if (A === barrow) return ['barrow', was]; if (A === hollow) return ['hollow', was]; if (A === vault) return ['vault', was]; if (A === deep) return [songIn(deepAt(P.x)), was]; if (A === homeA) return ['home', 0];
   for (const k in GLD) if (Math.abs(P.x - GLD[k].x) < GH && Math.abs(P.z - GLD[k].z) < GH) return ['guild', 1]; const t = TOWNS.find(t => Math.hypot(P.x - t.x, P.z - t.z) < (t.r > 20 ? 26 : 23)); if (t) return [TOWNT[t.n] || 'village', was || 3.5]; const l = landAt(P.x, P.z); return [TRACKS[l] ? l : 'vale', was || 5];
 }
 function startSong(k) {
@@ -167,7 +168,7 @@ const AM = { on: null, t: 0 };
 function ambTick(off, now) {
   if (!AM.on) { const loop = (type, f, q) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(ambG); s.start(0, Math.random()); return { b, g }; }, o = ac.createOscillator(), g = ac.createGain(), q = ac.createBiquadFilter(); o.type = 'sawtooth'; q.type = 'lowpass'; q.frequency.value = 170; g.gain.value = 0; o.connect(q).connect(g).connect(ambG); o.start(); AM.on = { wind: loop('bandpass', 400, .7), sea: loop('lowpass', 520, .3), rain: loop('highpass', 3600, .3), fire: loop('bandpass', 260, .5), hum: { o, g, q } }; }
   const N = AM.on, to = (p, v, t = .5) => p.setTargetAtTime(v, now, t); if (off || !VOL.amb) { for (const k in N) to(N[k].g.gain, 0, .3); return; }
-  const out = G.area === over, land = G.area === barrow ? 'barrow' : G.area === hollow ? 'hollow' : G.area === vault ? 'vault' : G.area === deep ? deepAt(P.x) : G.area === homeA ? 'home' : landAt(P.x, P.z), a = AMB[land] || AMB.vale, town = out && TOWNS.some(t => Math.hypot(P.x - t.x, P.z - t.z) < 22), gust = .75 + .35 * Math.sin(now * .37) + .25 * Math.sin(now * .91 + 1);
+  const out = G.area === over, land = G.area === barrow ? 'barrow' : G.area === hollow ? 'hollow' : G.area === vault ? 'vault' : G.area === deep ? songIn(deepAt(P.x)) : G.area === homeA ? 'home' : landAt(P.x, P.z), a = AMB[land] || AMB.vale, town = out && TOWNS.some(t => Math.hypot(P.x - t.x, P.z - t.z) < 22), gust = .75 + .35 * Math.sin(now * .37) + .25 * Math.sin(now * .91 + 1);
   if ((AM.t -= .2) <= 0) { // the slower part: how near are the sea and a fire?
     AM.t = 1; AM.sea = 0; AM.fire = 0; if (out) { let m = 0; for (const [r, w] of [[5, 1], [13, .65], [24, .3]]) for (let i = 0; i < 6; i++) if (sea(P.x + Math.sin(i * 1.047) * r, P.z + Math.cos(i * 1.047) * r) > .55) m = Math.max(m, w); AM.sea = m; }
     for (const e of G.area.ents) if (e.type === 'thing' && /campfire|fireplace|furnace|forge/i.test(e.name || '')) AM.fire = Math.max(AM.fire, 1 - Math.hypot(e.x - P.x, e.z - P.z) / 11); }
