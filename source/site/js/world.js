@@ -12,7 +12,7 @@ class Area {
   mid(c) { return [this.x0 + c % this.w + .5, this.z0 + ((c / this.w) | 0) + .5]; }
   free(x, z) { const c = this.cell(x, z); return c >= 0 && !this.blocked[c]; }
   // While the world is being built, "blocked" holds roomy circles that keep scenery apart, and "solid" the real shapes. settle() then switches to the real shapes.
-  mark(c) { if (c < 0) return; this.solid[c] = 1; if (this.settled) { this.blocked[c] = 1; this.dirty = true; } }
+  mark(c) { if (c < 0) return; if (this.lift) { this.solid[c] = Math.max(0, this.solid[c] - 1); if (!this.solid[c] && !(this.base && this.base[c])) this.blocked[c] = 0; this.dirty = true; return; } if (this.solid[c] < 250) this.solid[c]++; if (this.settled) { this.blocked[c] = 1; this.dirty = true; } } // solid counts how many things stand on a tile, so one of them can be taken away again
   open(x, z) { const c = this.cell(x, z); if (c < 0) return; this.blocked[c] = this.solid[c] = 0; if (this.base) this.base[c] = 0; this.dirty = true; }
   settle() { const { blocked, base, solid } = this; for (let i = 0; i < blocked.length; i++) blocked[i] = (base && base[i]) || solid[i] ? 1 : 0; this.settled = this.dirty = true; }
   room(x, z, r) { for (let i = Math.floor(x - r); i <= x + r; i++) for (let j = Math.floor(z - r); j <= z + r; j++) if (Math.hypot(i + .5 - x, j + .5 - z) <= r + .2) { const c = this.cell(i + .5, j + .5); if (c >= 0) this.blocked[c] = 1; } }
@@ -195,7 +195,8 @@ function groundColor(x, z, y, pd) {
   if (x > 270) { const I = (k, a, b, m = .8) => { const v = LAND[k](x, z); f(a, v); f(b, v * nz * m); }; I('honey', '#8db04e', '#bdb552', .55); I('glow', '#4a6f7a', '#6a58a0'); I('drown', '#6f9a80', '#8fa890'); I('fossil', '#a39a58', '#b98f5a'); I('scorch', '#453a40', '#6b3a34'); I('star', '#4c4878', '#7a68b8'); f('#ff8a3a', LAND.scorch(x, z) * smooth(9.5, 7, Math.hypot(x - 442, z + 160)) * nz * .5); }
   for (const t of NEWT) { const d = Math.hypot(x - t.x, z - t.z); if (d < 16) f('#c4b192', smooth(12, 8, d) * .85); }
   f('#98917f', smooth(20, 10, Math.hypot(x + 40, z + 46)) * .8); for (const t of T2) { const d = Math.hypot(x - t.x, z - t.z); if (d < 16) f(t.pave, smooth(t.plan === 'ring' ? 13 : 9, t.plan === 'ring' ? 10 : 6, d) * .9); }
-  f(sn > .5 ? '#7f7d86' : as > .5 ? '#5a4a46' : de > .5 ? '#a87c4a' : '#8f6f48', smooth(3.4, 2.7, pd) * .85); f(sn > .5 ? '#c3bfc0' : as > .5 ? '#94807a' : de > .5 ? '#cfa466' : '#d8bb88', smooth(2.6, 2.1, pd)); // roads: a dark edge and a pale middle f('#b9a582', smooth(9, 5.5, Math.hypot(x, z - 19))); f('#c4b192', smooth(13, 9, Math.hypot(x - 122, z - 24)) * .9);
+  f(sn > .5 ? '#7f7d86' : as > .5 ? '#5a4a46' : de > .5 ? '#a87c4a' : '#8f6f48', smooth(3.4, 2.7, pd) * .85); f(sn > .5 ? '#c3bfc0' : as > .5 ? '#94807a' : de > .5 ? '#cfa466' : '#d8bb88', smooth(2.6, 2.1, pd)); // roads: a dark edge and a pale middle
+  f('#b9a582', smooth(9, 5.5, Math.hypot(x, z - 19)) * .9); f('#c4b192', smooth(13, 9, Math.hypot(x - 122, z - 24)) * .9); // the two old town squares
   f(sn > .5 ? '#b9d3df' : '#dcc794', smooth(-.05, -.4, y)); f('#5a8d82', smooth(-.6, -1.4, y)); f(sn > .4 ? '#dfe8ee' : as > .4 ? '#3f363c' : de > .4 ? '#b98f62' : '#8b8791', smooth(6.5, 11, y + fbm(x * .3, z * .3) * 4));
   return c;
 }
@@ -218,7 +219,22 @@ function scatter(parts, spots, opt = {}) { // same model many times, split into 
 function cullChunks(x, z, far) { if (G.area !== over) return; for (const c of chunks) c.m.visible = Math.hypot(c.x - x, c.z - z) - c.r < Math.min(far, c.far); }
 function put(area, obj, x, z, ry = 0, r = 0, s = 1) { obj.position.set(x, area.y(x, z), z); obj.rotation.y = ry; if (s !== 1) obj.scale.setScalar(s); area.root.add(obj); if (r) { if (!area.settled) area.room(x, z, r); area.shape(obj, x, z); } return obj; }
 function putHouse(x, z, w, d, a, b, c, ry, o = {}) { const m = put(over, house(w, d, a, b, { roof2: c, ...o }), x, z, ry), W = ry % Math.PI ? d + 1 : w + 1, D = ry % Math.PI ? w + 1 : d + 1; for (let i = x - W / 2 + .01; i <= x + W / 2; i += .5) for (let j = z - D / 2 + .01; j <= z + D / 2; j += .5) { const c = over.cell(i, j); if (c >= 0) over.blocked[c] = 1; } over.shape(m, x, z); ROOFS.push({ o: m, x, z }); const s = Math.sin(ry), k = Math.cos(ry); over.lamps.push([x + s * (d / 2 + 1), 2, z + k * (d / 2 + 1), '#ffb765', 9]); HOUSES.push([x, z, ry % Math.PI ? d : w, ry % Math.PI ? w : d]); DOORS.push([x + s * (d / 2 + .6), z + k * (d / 2 + .6)]); return m; }
-function putPost(x, z) { put(over, PROPS.post(), x, z, 0, .2); over.lamps.push([x + .5, 2.3, z, '#ffc070', 11]); }
+// ---------- keeping roads, doors and docks clear ----------
+const nearDoor = (x, z, d) => DOORS.some(q => Math.hypot(x - q[0], z - q[1]) < d), inHouse = (x, z, m) => HOUSES.some(h => Math.abs(x - h[0]) < h[2] / 2 + m && Math.abs(z - h[1]) < h[3] / 2 + m);
+const inTown = (x, z) => TOWNS.some(t => Math.hypot(x - t.x, z - t.z) < (t.r > 25 ? 15 : t.r * .72));
+const crowded = (x, z, r, not) => over.ents.some(e => e !== not && (e.type === 'node' || e.type === 'thing' || e.type === 'npc') && Math.hypot(e.x - x, e.z - z) < r + (e.type === 'node' && e.nt !== 'tree' ? 1 : 1.5));
+const inWay = (x, z, r, road) => roadAt(x, z) < road || nearDoor(x, z, 1.7 + r) || onDock(x, z, r + .4) || inHouse(x, z, r * .5 + .2);
+function aside(x, z, r = .5, road = r + 2.3, wild = false) { // the spot itself if nothing is wrong with it, or else the nearest one that blocks nobody
+  const odd = (a, b) => inWay(a, b, r, road) || wild && (inHouse(a, b, r + .5) || inTown(a, b) || crowded(a, b, r)); if (!odd(x, z)) return [x, z];
+  const fits = (a, b) => { for (let i = -Math.ceil(r); i <= r; i++) for (let j = -Math.ceil(r); j <= r; j++) if (Math.hypot(i, j) <= r + .3 && !over.free(a + i, b + j)) return false; return groundY(a, b) > -.3; };
+  for (let d = 1; d <= 24; d++) for (let k = 0, n = d * 6; k < n; k++) { const a = k / n * 6.283, p = Math.floor(x + Math.sin(a) * d) + .5, q = Math.floor(z + Math.cos(a) * d) + .5; if (!odd(p, q) && !onPlot(p, q, 2.6) && fits(p, q) && !crowded(p, q, r)) return [p, q]; } return [x, z];
+}
+function clearTrees() { // once everything stands in its place: take away trees that grow on a road, in front of a door, into a house or over something you can use
+  const T = over.ents.filter(e => e.type === 'node' && e.inst), O = {}, k = (x, z) => Math.floor(x / 4) + ',' + Math.floor(z / 4); for (const e of over.ents) if (['node', 'thing', 'npc'].includes(e.type) && !(e.type === 'node' && e.m)) (O[k(e.x, e.z)] ||= []).push(e);
+  const gone = new Set(), m = new THREE.Matrix4().makeScale(.0001, .0001, .0001); for (const e of T) { const near = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) near.push(...O[k(e.x + i * 4, e.z + j * 4)] || []); if (!(inWay(e.x, e.z, .9, 3.05) || near.some(o => o !== e && !gone.has(o) && Math.hypot(o.x - e.x, o.z - e.z) < (o.inst ? 1.7 : 2.3)))) continue; gone.add(e); e.inst.setMatrixAt(e.idx, m); e.inst.instanceMatrix.needsUpdate = true; over.lift = 1; over.block(e.x, e.z, .35); over.lift = 0; }
+  over.ents = over.ents.filter(e => !gone.has(e)); return gone.size;
+}
+function putPost(x, z) { [x, z] = aside(x, z, .3, 2.7); put(over, PROPS.post(), x, z, 0, .2); over.lamps.push([x + .5, 2.3, z, '#ffc070', 11]); }
 const HP2 = Math.PI / 2; let lampTower;
 function buildOverworld() {
   over.base = over.blocked.slice(); // water and cliffs
@@ -240,7 +256,7 @@ function buildOverworld() {
   const sign = (x, z, ry) => { const s = PROPS.coinSign(); s.position.set(x, groundY(x, z) + 3.4, z); s.rotation.y = ry; over.root.add(s); };
   sign(23.6, 20, -HP2);
   lampTower = put(over, PROPS.lampTower(), 0, 18, 0, 2.7); put(over, PROPS.well(), -6.5, 24, .4, 1.2); put(over, PROPS.forge(), 19, 14.5, -.5, 1.4); over.lamps.push([18.6, 2, 15.6, '#ff8a3d', 18]);
-  put(over, PROPS.stall(), -7, 16, .5, 1.5); put(over, PROPS.cart(), 7, 36, .8, 1.2); put(over, PROPS.market(), 12, -7, 0, 2.4); over.block(12, -7, 2.4);
+  put(over, PROPS.stall(), -7, 16, .5, 1.5); put(over, PROPS.cart(), ...aside(7, 36, 1.2, 3.8), .8, 1.2); put(over, PROPS.market(), 12, -7, 0, 2.4); over.block(12, -7, 2.4);
   for (const [x, z] of [[-16, 14.6], [-15.2, 15], [9, 14.4], [17, 29.5], [-9.6, 41], [22.6, 16], [111, 14], [112, 14.6], [140, 18], [141, 18.6], [10, -146]]) put(over, PROPS.barrel(), x, z, x, .4);
   for (const [x, z] of [[9.2, 15.4], [-16.6, 15.6], [8.3, 14.6], [110.6, 15], [139.4, 30], [140.6, 30.4], [139.8, 31.2]]) put(over, PROPS.crate(), x, z, x, .5);
   for (const [x, z] of [[3.4, 9], [-3.4, 27], [3.4, 33], [-3, 4], [8, 20], [-8, 20.5], [-21, 6], [21, 3], [2.8, -14], [33, 21], [60, 24], [84, 28], [104, 21], [114, 27.5], [130, 27.5], [143, 21], [-2, 62], [-42, 92], [-86, 110], [-103, 116], [6, -136], [20, -130], [-14, -84], [-70, 7], [44, 92], [84, 112], [126, 62]]) putPost(x, z);
@@ -254,9 +270,9 @@ function buildOverworld() {
   for (const h of [[4, -148, 7, 6, '#a88a6a', '#e8f0f4', '#d3e0e8', 0], [16, -152, 9, 6, '#9a7c5e', '#e8f0f4', '#d3e0e8', 0], [28, -146, 7, 6, '#a88a6a', '#e8f0f4', '#d3e0e8', 0]]) putHouse(...h);
   sign(28, -142, 0); put(over, PROPS.snowman(), 9, -134, .5, .5); put(over, PROPS.snowman(), 23, -134.5, -.5, .5);
   // Sunscar camp and ruins
-  for (const [x, z, r, c] of [[110, 126, .6, '#e8d2a4'], [111, 137, 1.4, '#d8b98a'], [125, 139, 3, '#e8d2a4'], [126, 125, -.7, '#c98f6b']]) put(over, PROPS.tent(c), x, z, r, 2.1); for (let i = 0; i < 9; i++) { const a = i * .698; put(over, PROPS.ruin(), 150 + Math.sin(a) * 11, 160 + Math.cos(a) * 11, a, .8); }
+  for (const [x, z, r, c] of [[110, 126, .6, '#e8d2a4'], [111, 137, 1.4, '#d8b98a'], [125, 139, 3, '#e8d2a4'], [126, 125, -.7, '#c98f6b']]) put(over, PROPS.tent(c), ...aside(x, z, 1.8, 3.8), r, 2.1); for (let i = 0; i < 9; i++) { const a = i * .698; put(over, PROPS.ruin(), 150 + Math.sin(a) * 11, 160 + Math.cos(a) * 11, a, .8); }
   // Barleyholt
-  for (const h of [[-122, 104, 7, 6, '#efe3cc', '#a8503c', '#b65c44', HP2], [-110, 99, 8, 6, '#e6d2b2', '#6f7d45', '#7c8b4f', 0], [-97, 102, 6, 5, '#e2d3b4', '#a8703c', '#b67c46', -HP2], [-119, 121, 9, 7, '#a8503c', '#5a4a4a', '#665454', Math.PI]]) putHouse(...h); put(over, PROPS.well(), -106, 109, 0, 1.2); put(over, PROPS.cart(), -89, 122.4, 2, 1.2);
+  for (const h of [[-122, 104, 7, 6, '#efe3cc', '#a8503c', '#b65c44', HP2], [-110, 99, 8, 6, '#e6d2b2', '#6f7d45', '#7c8b4f', 0], [-97, 102, 6, 5, '#e2d3b4', '#a8703c', '#b67c46', -HP2], [-119, 121, 9, 7, '#a8503c', '#5a4a4a', '#665454', Math.PI]]) putHouse(...h); put(over, PROPS.well(), ...aside(-106, 109, 1.2, 3.6), 0, 1.2); put(over, PROPS.cart(), -89, 122.4, 2, 1.2);
   // the six newer towns share one layout, each in its own colours
   for (const t of NEWT) { const { x, z, wall: w, roof: a, roof2: b } = t; for (const [p, q, W, D, ry] of [[-10, -12, 7, 6, 0], [0, -14, 8, 6, 0], [10, -12, 6.5, 5.5, 0], [-8, 14, 7, 6, Math.PI], [8, 14, 7, 6, Math.PI], [16, 1, 7, 6, -HP2]]) if (roadAt(x + p, z + q) > 4.6) putHouse(x + p, z + q, W, D, w, a, b, ry); sign(x, z - 10.2, 0); put(over, PROPS.market(), x, z, 0, 2.4); over.block(x, z, 2.4); for (const [p, q] of [[-7, -7], [8, -6], [-7, 7.5], [8, 7.5], [0, 10]]) putPost(x + p, z + q); put(over, PROPS.barrel(), x + 12, z - 7.6, 0, .4); put(over, PROPS.crate(), x + 13, z + 7, .4, .5); }
   for (const [x, z, b] of ISLEDOCK) { const d = put(over, PROPS.dock(), x, z); d.position.y = -.1; for (let i = x - 8; i < x + 7; i++) for (let j = z - 1; j < z + 1; j++) { over.open(i + .5, j + .5); } const s = PROPS.boat(); s.position.set(x - 3, WATER, z + 4); s.rotation.y = 1.4; over.root.add(s); }
@@ -309,8 +325,8 @@ function buildIsles(clearOf, F) {
   const big = (k, n, prop, r, lamp, gap = 5) => { let left = n; for (const [x, z, s, a] of on(k, n * 8, gap)) { if (!left) break; if (!clearOf(x, z, gap) || !over.free(x + r, z) || !over.free(x - r, z)) continue; left--; put(over, PROPS[prop](), x, z, a, r, .8 + s * .3); if (lamp) over.lamps.push([x, 1.2, z + 1, lamp, 9]); } };
   big('honey', 12, 'hive', .8); big('glow', 34, 'glowshroom', .4, '#6ff0d8', 3); big('drown', 16, 'drownedcol', .9); big('fossil', 4, 'ribs', 2.4, null, 7); big('fossil', 5, 'bigskull', 1.5); big('scorch', 14, 'lavapool', 2, '#ff7a2a'); big('scorch', 9, 'spire', 1.8, '#ff7a3a'); big('star', 9, 'meteor', 1.8, '#b9a2ff'); big('star', 14, 'crystals', 1.4, '#a8b8ff');
   put(over, PROPS.wreck(), 318, 108, .7, 3); put(over, PROPS.wreck(), 344, 156, 2.2, 3);
-  for (let i = 0; i < 8; i++) { const a = i * .785 + .39; put(over, PROPS.drownedcol(), 350 + Math.sin(a) * 9.6, 138 + Math.cos(a) * 9.6, a, .8); put(over, PROPS.statue(), 448 + Math.sin(a) * 10.4, -32 + Math.cos(a) * 10.4, a + Math.PI, .9); over.lamps.push([448 + Math.sin(a) * 9.4, 3, -32 + Math.cos(a) * 9.4, '#c9b2ff', 9]); }
-  for (let i = 0; i < 6; i++) { const a = i * 1.047; put(over, PROPS.hive(), 342 + Math.sin(a) * 9, -164 + Math.cos(a) * 9, a, .7); over.lamps.push([442 + Math.sin(a) * 9, 1.4, -160 + Math.cos(a) * 9, '#ff7a2a', 13]); }
+  for (let i = 0; i < 8; i++) { const a = i * .785 + .39; { const x = 350 + Math.sin(a) * 9.6, z = 138 + Math.cos(a) * 9.6; if (roadAt(x, z) > 2.4) put(over, PROPS.drownedcol(), x, z, a, .8); } put(over, PROPS.statue(), 448 + Math.sin(a) * 10.4, -32 + Math.cos(a) * 10.4, a + Math.PI, .9); over.lamps.push([448 + Math.sin(a) * 9.4, 3, -32 + Math.cos(a) * 9.4, '#c9b2ff', 9]); }
+  for (let i = 0; i < 6; i++) { const a = i * 1.047; { const x = 342 + Math.sin(a) * 9, z = -164 + Math.cos(a) * 9; if (roadAt(x, z) > 2.2) put(over, PROPS.hive(), x, z, a, .7); } over.lamps.push([442 + Math.sin(a) * 9, 1.4, -160 + Math.cos(a) * 9, '#ff7a2a', 13]); }
   for (const I of ISL) if (!I.town) { const [x, z] = I.hub; put(over, PROPS.tent({ honey: '#ffd97a', drown: '#8fc0b8', fossil: '#d8c08a', scorch: '#8a4a42', star: '#8a80d0' }[I.k]), x + 1, z - 6.5, .2, 2.1); putPost(x - 5, z - 2.4); putPost(x + 5.5, z + 3); put(over, PROPS.barrel(), x + 4.2, z - 5.6, 0, .4); put(over, PROPS.crate(), x + 4.8, z - 6.5, .4, .5); }
   for (const I of ISL) for (const d of [-5, 5]) over.lamps.push([I.dock[0] + d, 2.2, I.dock[1] + 1.4, '#ffc070', 8]);
 }

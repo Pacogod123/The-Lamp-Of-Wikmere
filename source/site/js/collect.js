@@ -120,7 +120,7 @@ function logRestore(s) { // also brings older saves along: what you already had 
   for (const [k, n] of Object.entries(G.rares || {})) if (LKEY['u_' + k]) G.log['u_' + k] ||= n; for (const k in G.pets || {}) if (LKEY['p_' + k]) G.log['p_' + k] ||= 1; if (G.mounts?.steed) G.log.m_steed ||= 1;
   G.ldry.n_hollow ||= G.deep || 0; if (!G.ldry.n_hollow) delete G.ldry.n_hollow;
   if (G.pets?.fair) { delete G.pets.fair; G.pets.goose = 1; G.log.p_goose ||= 1; if (G.pet === 'fair') G.pet = 'goose'; }
-  if (s.tix > 0) { const c = s.tix * 20; G.coins += c; setTimeout(() => log(`The fair is over. Your ${s.tix} ticket${s.tix > 1 ? 's' : ''} became ${c.toLocaleString()} coins.`, '#ffe08a'), 2500); }
+  if (s.tix > 0) { const c = s.tix * 20 * MONEY; G.coins += c; setTimeout(() => log(`The fair is over. Your ${s.tix} ticket${s.tix > 1 ? 's' : ''} became ${c.toLocaleString()} coins.`, '#ffe08a'), 2500); }
   if (G.side) delete G.side.medals; if (G.focus && String(G.focus).includes('medals')) G.focus = null; for (const t of [...(G.tasks?.d || []), ...(G.tasks?.w || [])]) if (t.k === 'game') Object.assign(t, { k: 'any', n: 25, t: 'Defeat 25 monsters of any kind', got: t.paid || t.got >= t.n ? 25 : 0 });
 }
 
