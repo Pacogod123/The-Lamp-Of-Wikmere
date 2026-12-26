@@ -110,7 +110,11 @@ const FOLKS = {
   old_ned: ['Saltmarket', 'Old Salt', [17, 11], -1.2, LK(3, 'w', '#5a5f6e', { beard: '#e8e4de', hat: '#2f4a6a' }), "They've opened a road north to Gullhaven. In my day we swam. There's a tomb south of the camp, too. Don't swim there."],
   hilda: ['Barleyholt', 'Hilda the dairymaid', [10, 8], -.8, LK(0, 'y', '#8fb0d8', { apron: '#fff', long: true }), "Mind the hob camp out west. They had two of my cheeses, and then they had my hat.", { shop: 'hilda' }],
   ingrid: ['Hoarfell', 'Ingrid of the hearth', [-9, 9], .8, LK(1, 'r', '#8a3f3a', { long: true, apron: '#efe6d2', build: 1.15 }), "Hot stew, dry socks, and no questions about the troll noises.", { shop: 'ingrid' }],
-  amara: ['Port Coral', 'Amara the fruit seller', [13, 6], -.8, LK(5, 'b', '#e0a83a', { long: true, robe: '#e0884a' }), "Mango, starfruit, and one coconut that won't stop looking at me.", { shop: 'amara' }]
+  amara: ['Port Coral', 'Amara the fruit seller', [13, 6], -.8, LK(5, 'b', '#e0a83a', { long: true, robe: '#e0884a' }), "Mango, starfruit, and one coconut that won't stop looking at me.", { shop: 'amara' }],
+  brannoc: ['Merrowfair', 'Brannoc Threefinger, Slayer master', [8, 9], -.6, LK(2, 'g', '#6a3a3a', { beard: '#8a8a8a', cape: '#3a2a2a', build: 1.2 }), "Ask me how I lost them. Go on. It was three different monsters, and I went back for all three.", {}],
+  yasira: ['Dunehaven', 'Yasira, Slayer master', [10, 8], -.7, LK(4, 'b', '#8a2f3a', { long: true, scarf: '#ffd45a', cape: '#8a2f3a' }), "The desert does not forgive, and neither do I. Finish what you start.", {}],
+  ashgrave: ['Cinderwatch', 'Warden Ashgrave, Slayer master', [-9, 8], .7, LK(1, 'w', '#3a3440', { beard: '#e8e4de', cape: '#c8324a', build: 1.25 }), "I have a list. It gets longer every night. You look like you can read.", {}],
+  nightjar: ['Glimmerhold', 'Old Nightjar, Slayer master', [8, 9], -.6, LK(0, 'w', '#2f2448', { long: true, robe: '#2f2448', cape: '#1a1230' }), "I have been down there longer than most of them have been alive. Sit. No, not there, that one bites.", {}]
 };
 for (const [id, [town, n, off, rot, look, hi, o = {}]] of Object.entries(FOLKS)) PEOPLE[id] = { n, at: TP(town, ...off), rot, look, hi, town, ...o };
 Object.assign(SHOPS, {
