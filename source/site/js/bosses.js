@@ -2,7 +2,7 @@
 const HURT = { slash: ['Slash', 'swordsteel', 'swords and axes'], stab: ['Stab', 'daggersteel', 'daggers and spears'], crush: ['Crush', 'hammersteel', 'hammers and fists'], arrow: ['Arrows', 'bowsteel', 'bows and crossbows'], fire: ['Fire', 'emberrune', 'the Ember bolt spell'], frost: ['Frost', 'frostrune', 'the Frost lance spell'], storm: ['Storm', 'stormrune', 'the Spark and Storm call spells'] };
 const WEAKUP = 1.35, STRONGDOWN = .75;
 const KINDHURT = { sword: 'slash', axe: 'slash', dagger: 'stab', spear: 'stab', hammer: 'crush', bow: 'arrow', crossbow: 'arrow' };
-const myHurt = () => { const w = G.gear.weapon; if (!w) return 'crush'; if (KINDHURT[w.kind]) return KINDHURT[w.kind]; const r = spell().rune; return r === 'emberrune' ? 'fire' : r === 'frostrune' ? 'frost' : 'storm'; };
+const myHurt = () => { const w = G.gear.weapon; if (!w) return 'crush'; if (KINDHURT[w.kind]) return KINDHURT[w.kind]; const sp = spell(), r = sp.rune; if (sp.hurt) return sp.hurt; return r === 'emberrune' ? 'fire' : r === 'frostrune' ? 'frost' : 'storm'; };
 const FOE = Object.fromEntries(Object.entries({ // weak against | strong against
   chicken: 'slash|', rat: 'crush|', cow: 'stab|', goose: 'arrow|', bee: 'fire arrow|stab', boar: 'stab|crush', wolf: 'slash fire|frost', stag: 'arrow|', hob: 'slash|', spider: 'fire crush|stab', mireling: 'stab storm|frost', badger: 'stab|slash', strawman: 'fire slash|stab arrow', crab: 'crush storm|slash arrow', sprite: 'arrow frost|fire', bandit: 'stab|', skeleton: 'crush|stab arrow', bear: 'stab fire|crush', smuggler: 'slash|', wight: 'fire crush|frost stab', sporeling: 'fire slash|storm', lurker: 'crush frost|slash stab',
   scorpion: 'crush frost|stab fire', archer: 'slash|arrow', glowtoad: 'stab frost|storm', witch: 'arrow stab|fire storm', jackal: 'slash arrow|', icewolf: 'fire slash|frost', pirate: 'stab storm|', mummy: 'fire slash|frost stab', ape: 'stab arrow|crush', golem: 'crush frost|slash arrow', ogre: 'stab arrow|crush', drowned: 'storm slash|frost', treant: 'fire slash|crush storm', giantcrab: 'crush storm|slash arrow', imp: 'frost arrow|fire', raider: 'crush|', siren: 'arrow storm|frost', sniper: 'slash|arrow', direwolf: 'fire stab|frost',
@@ -196,7 +196,7 @@ const FIGHTS = {
 };
 // long enough to see what they can do, and worth it: more health, more coins, and better odds on everything rare
 const BOSSHP = { gulp: 360, queenbee: 440, king: 900, mouldking: 2200, thornmother: 1900, pharaoh: 3100, blacktide: 4000, sandjaw: 4300, admiral: 4800, gnasher: 8000, stormcaller: 9500, cindermaw: 9800, frostmaw: 11500, warden: 12000, ignarok: 15000, skarn: 12500, choir: 17500, astraxis: 22000, colossus: 21000, hush: 28000 };
-for (const k in FIGHTS) { const m = MOBS[k]; delete m.calls; m.hp = BOSSHP[k]; m.coins = m.coins.map(c => Math.round(c * (m.lvl < 30 ? 1.3 : 1.8))); if (UNIQ[RAREOF[k]]) UNIQ[RAREOF[k]].in = Math.round(UNIQ[RAREOF[k]].in * .6); }
+for (const k in FIGHTS) { const m = MOBS[k]; delete m.calls; m.hp = BOSSHP[k]; m.coins = m.coins.map(c => Math.round(c * (m.lvl < 30 ? 1.3 : 1.8))); }
 
 // ---------- choosing and starting an attack ----------
 const lvlMix = (e, a, b) => lerp(a, b, clamp((e.d.lvl - 14) / 91, 0, 1));

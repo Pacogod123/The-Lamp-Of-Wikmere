@@ -22,8 +22,8 @@ Object.assign(MOBS, {
 });
 const HBOSS = ['warden', 'skarn', 'choir', 'colossus', 'hush'];
 Object.assign(UNIQ, {
-  greaves: { boss: 'colossus', in: 60, kind: 'legs', tier: 'comet', n: 'Colossus Greaves', c: '#d8b8ff', fx: 'mend', b: { hp: 100, armour: 14 }, price: 90000 },
-  lastlight: { boss: 'hush', in: 50, kind: 'amulet', tier: 'comet', n: 'The Last Light', c: '#ffe9a0', fx: 'phoenix', b: { hp: 80, crit: 10, power: 16 }, price: 190000 }
+  greaves: { boss: 'colossus', in: 260, kind: 'legs', tier: 'comet', n: 'Colossus Greaves', c: '#d8b8ff', fx: 'mend', b: { hp: 100, armour: 14 }, price: 90000 },
+  lastlight: { boss: 'hush', in: 320, kind: 'amulet', tier: 'comet', n: 'The Last Light', c: '#ffe9a0', fx: 'phoenix', b: { hp: 80, crit: 10, power: 16 }, price: 190000 }
 }); Object.assign(FX, { mend: 'You heal steadily all the time, even in a fight', phoenix: 'Saves you from one killing blow every five minutes' });
 for (const id of ['greaves', 'lastlight']) { RAREOF[UNIQ[id].boss] = id; METAL['q_' + id] = UNIQ[id].c; }
 MOOD.hollow = { sky: '#120c22', hs: '#a890e8', hg: '#3f3458', hi: 1.7, sun: '#c8b0ff', si: .85, dir: [10, 34, 12], near: 24, far: 54, lamp: 1.5 };

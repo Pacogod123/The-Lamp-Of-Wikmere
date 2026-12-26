@@ -3,24 +3,25 @@
 // ---------- colours for the new metals, and for each mega rare ----------
 Object.assign(METAL, { cobalt: '#4f7fe8', comet: '#7ff0e8' }); Object.assign(CLOTH, { cobalt: '#3f6f9a', comet: '#2f3a7a' }); Object.assign(HIDE, { cobalt: '#8fa8bc', comet: '#3f4a72' });
 
-// ---------- mega rares: one for each big boss. in: about one kill in this many. Every dry kill makes the next one a little likelier ----------
+// ---------- mega rares: one for each big boss. in: about one kill in this many. The odds stay the same on every kill, and only start to climb once you are past twice the usual wait ----------
 const UNIQ = {
-  snuffer: { boss: 'king', in: 40, kind: 'hammer', tier: 'barrow', n: "Dowse's Snuffer", c: '#a884ff', fx: 'drain', b: { hp: 30, power: 8 }, price: 5200 },
-  rotcap: { boss: 'mouldking', in: 40, kind: 'helm', tier: 'barrow', n: 'The Rotcap', c: '#9fd84a', fx: 'thorns', b: { hp: 40, armour: 6 }, price: 5600 },
-  fang: { boss: 'thornmother', in: 40, kind: 'dagger', tier: 'cobalt', n: "Mother Thorn's Fang", c: '#e070ff', fx: 'twin', b: { crit: 10, power: 8 }, price: 8400 },
-  seaboots: { boss: 'blacktide', in: 45, kind: 'boots', tier: 'cobalt', n: "Blacktide's Sea Boots", c: '#e0463c', fx: 'tireless', b: { hp: 35, armour: 5 }, price: 9500 },
-  sting: { boss: 'sandjaw', in: 45, kind: 'spear', tier: 'star', n: "Sandjaw's Sting", c: '#ffb43d', fx: 'pierce', b: { crit: 10, power: 10 }, price: 15000 },
-  anchor: { boss: 'admiral', in: 45, kind: 'shield', tier: 'star', n: "The Admiral's Anchor", c: '#5fe0c8', fx: 'guard', b: { hp: 50, armour: 8 }, price: 17000 },
-  boneshot: { boss: 'gnasher', in: 50, kind: 'crossbow', tier: 'crystal', n: "Gnasher's Boneshot", c: '#fff0cc', fx: 'twin', b: { crit: 12, power: 10 }, price: 34000 },
-  stormeye: { boss: 'stormcaller', in: 50, kind: 'wand', tier: 'crystal', n: 'The Eye of the Storm', c: '#c08fff', fx: 'chain', b: { crit: 10, power: 14 }, price: 36000 },
-  heartscale: { boss: 'cindermaw', in: 50, kind: 'armour', tier: 'crystal', n: "Cindermaw's Heartscale", c: '#ff5a2e', fx: 'thorns', b: { hp: 90, armour: 14 }, price: 42000 },
-  worldbreaker: { boss: 'ignarok', in: 60, kind: 'hammer', tier: 'comet', n: 'Worldbreaker', c: '#ff8a1e', fx: 'chain', b: { crit: 12, power: 16 }, price: 78000 },
-  starfall: { boss: 'astraxis', in: 60, kind: 'sword', tier: 'comet', n: 'Starfall', c: '#c8f4ff', fx: 'starfall', b: { crit: 14, power: 18, leech: 6 }, price: 140000 }
+  snuffer: { boss: 'king', in: 128, kind: 'hammer', tier: 'barrow', n: "Dowse's Snuffer", c: '#a884ff', fx: 'drain', b: { hp: 30, power: 8 }, price: 5200 },
+  rotcap: { boss: 'mouldking', in: 140, kind: 'helm', tier: 'barrow', n: 'The Rotcap', c: '#9fd84a', fx: 'thorns', b: { hp: 40, armour: 6 }, price: 5600 },
+  fang: { boss: 'thornmother', in: 150, kind: 'dagger', tier: 'cobalt', n: "Mother Thorn's Fang", c: '#e070ff', fx: 'twin', b: { crit: 10, power: 8 }, price: 8400 },
+  seaboots: { boss: 'blacktide', in: 160, kind: 'boots', tier: 'cobalt', n: "Blacktide's Sea Boots", c: '#e0463c', fx: 'tireless', b: { hp: 35, armour: 5 }, price: 9500 },
+  sting: { boss: 'sandjaw', in: 170, kind: 'spear', tier: 'star', n: "Sandjaw's Sting", c: '#ffb43d', fx: 'pierce', b: { crit: 10, power: 10 }, price: 15000 },
+  anchor: { boss: 'admiral', in: 180, kind: 'shield', tier: 'star', n: "The Admiral's Anchor", c: '#5fe0c8', fx: 'guard', b: { hp: 50, armour: 8 }, price: 17000 },
+  boneshot: { boss: 'gnasher', in: 200, kind: 'crossbow', tier: 'crystal', n: "Gnasher's Boneshot", c: '#fff0cc', fx: 'twin', b: { crit: 12, power: 10 }, price: 34000 },
+  stormeye: { boss: 'stormcaller', in: 210, kind: 'wand', tier: 'crystal', n: 'The Eye of the Storm', c: '#c08fff', fx: 'chain', b: { crit: 10, power: 14 }, price: 36000 },
+  heartscale: { boss: 'cindermaw', in: 220, kind: 'armour', tier: 'crystal', n: "Cindermaw's Heartscale", c: '#ff5a2e', fx: 'thorns', b: { hp: 90, armour: 14 }, price: 42000 },
+  worldbreaker: { boss: 'ignarok', in: 250, kind: 'hammer', tier: 'comet', n: 'Worldbreaker', c: '#ff8a1e', fx: 'chain', b: { crit: 12, power: 16 }, price: 78000 },
+  starfall: { boss: 'astraxis', in: 300, kind: 'sword', tier: 'comet', n: 'Starfall', c: '#c8f4ff', fx: 'starfall', b: { crit: 14, power: 18, leech: 6 }, price: 140000 }
 };
 const FX = { drain: 'Heals you for 8% of the damage you deal', thorns: 'Attackers up close take back 40% of what they deal', twin: 'One hit in four strikes a second time', tireless: 'Running costs no energy at all', pierce: 'Never misses', guard: 'You take 12% less damage', chain: 'Every hit also hurts up to three enemies nearby', starfall: 'One hit in seven calls down a falling star' };
 const RAREOF = Object.fromEntries(Object.entries(UNIQ).map(([id, u]) => [u.boss, id])); for (const id in UNIQ) METAL['q_' + id] = UNIQ[id].c;
 function makeUnique(id) { const u = UNIQ[id], k = KIND[u.kind], t = TIER[u.tier], g = { uid: ++uid, kind: u.kind, tier: u.tier, rarity: u.bind ? 3 : 4, slot: k.slot, bonus: { ...u.b }, q: id, name: u.n, price: u.price }; const m = RARITY[g.rarity].m; if (k.dmg) { g.dmg = Math.round(t.dmg * k.dmg * m); g.spd = k.spd; } if (k.def) g.def = Math.round(t.def * k.def * m); if (u.bind && k.boost) g.boost = [k.boost, boostOf(k, t.lv)]; return g; }
-const rareChance = kind => { const u = UNIQ[RAREOF[kind]]; return u ? 1 / u.in * (1 + (G.dry[kind] || 0) / u.in) : 0; };
+const oddsNow = (one, dry = 0) => 1 / one * (dry > one * 2 ? 1 + (dry - one * 2) / one : 1); // an honest roll: the same odds every time, until you have waited twice as long as usual
+const rareChance = kind => { const u = UNIQ[RAREOF[kind]]; return u ? oddsNow(u.in, G.dry[kind]) : 0; };
 const lookOf = g => g ? g.q ? 'q_' + g.q : g.tier : null; // which colours to draw it in
 
 // ---------- how the new gear looks ----------
@@ -57,7 +58,6 @@ RECIPES.cauldron.list.push(ri('gatherbrew', { honeycomb: 1, redcap: 1 }, 12, 110
 // ---------- prices, set so that every skill pays about the same for its level, and crafting is worth 1.1 to 2.4 times its materials ----------
 for (const [id, p] of Object.entries({ shard: 7, idol: 18, tablet: 42, crown: 82, fossil: 95, hide: 9, scale: 34, whitefur: 62, meat: 6, bigbones: 18, cloth: 8, cpotato: 18, potion: 10, moonpetal: 9, energypotion: 28, stone: 4, frostrune: 5, stormrune: 10, stararrow: 7, obsidianarrow: 10, cometarrow: 15, cobaltarrow: 4, toadstool: 190, starhatchet: 440, starpickaxe: 560, crystalhatchet: 1000, crystalpickaxe: 1250, finerod: 110 })) ITEMS[id].price = p;
 NODES.stone.yield = 2; { const fix = (st, item, gear, o) => { const x = RECIPES[st].list.find(q => item ? q.item === item : q.gear?.[0] === gear[0] && q.gear[1] === gear[1]); Object.assign(x, o); }; fix('altar', 'emberrune', 0, { n: 3 }); fix('bench', 0, ['ring', 'iron'], { need: { silver: 1, quartz: 1 } }); fix('bench', 0, ['amulet', 'iron'], { need: { silver: 1, quartz: 1, copper: 1 } }); fix('bench', 0, ['ring', 'rusty'], { need: { copper: 1 } }); fix('bench', 0, ['amulet', 'rusty'], { need: { copper: 2 } }); }
-MOBS.crab.drops[0][1] = .5; MOBS.ape.drops.push(['hide', .8, 3]);
 
 // ---------- making the new gear: [metal, wood, first level, xp for each bar] ----------
 { const A = RECIPES.anvil.list, B = RECIPES.bench.list, T = RECIPES.loom.list, MAT = { iron: ['ore', 'log', 1, 28], steel: ['steelbar', 'pinelog', 13, 62], barrow: ['barrowiron', 'birchlog', 27, 92], cobalt: ['cobalt', 'thornlog', 38, 125], star: ['starore', 'frostlog', 47, 225], crystal: ['crystalshard', 'crystallog', 65, 440], comet: ['cometite', 'crystallog', 80, 760] };

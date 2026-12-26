@@ -65,23 +65,13 @@ Object.assign(HINT, {
   fallenstar: { w: [444, -32], r: 'Relic crystal armour and 12,000 coins', h: ['Astraxis lies in the ring of statues, in the middle of Starfall Isle.', 'It is level 95, the strongest thing in the whole world. Do not go alone.', 'It casts spells, so use Protect from magic, and keep moving out of the red circles.'] }
 });
 let questId = '';
-const giver = id => HINT[id].npc || QUESTS[id].npc, giverAt = id => PEOPLE[giver(id)].at || AT[giver(id)];
-const questReady = id => { if (QUESTS[id]) { const [a, b] = questLeft(id); return a >= b; } return id === 'petals' ? count('moonpetal') >= 5 : count('cooked') >= 4; };
-const questSpot = id => questReady(id) ? giverAt(id) : HINT[id].w;
-const questOpen = id => id === 'petals' ? G.stage >= 4 : id === 'fish' ? true : Object.keys(QUESTS).filter(k => QUESTS[k].npc === QUESTS[id].npc).find(k => G.side[k] !== 2) === id;
-const questNum = id => id === 'petals' ? [count('moonpetal'), 5] : id === 'fish' ? [count('cooked'), 4] : questLeft(id);
-const questLvl = id => { const n = QUESTS[id]?.need; return n?.kill ? `Monsters are level ${MOBS[n.kill[0]].lvl}` : ''; };
+const giver = id => QUESTS[id].npc, giverAt = id => PEOPLE[giver(id)].at || AT[giver(id)];
+const questSpot = id => { // where the arrow points
+  if (G.side[id] !== 1 || qdone(id)) return G.area === over ? giverAt(id) : null; const s = qstep(id), [a, b] = questLeftOf(id, s), in_ = typeof s.w === 'string' ? s.w : null; if (s.npc && (!s.need || a >= b)) return npcAt(s.npc);
+  if (G.area === deep) { if (s.look?.[1] === 'tomb') return dpos('tomb', s.look[2], s.look[3]); return null; } if (in_) return DEEPS[in_].door; return s.w || giverAt(id); };
 const steps = (x, z) => `${Math.round(Math.hypot(P.x - x, P.z - z))} steps ${dirFrom(x, z)}`;
 function dirFrom(x, z) { const a = (Math.atan2(z - P.z, x - P.x) * 180 / Math.PI + 360) % 360; return ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'][Math.round(a / 45) % 8]; }
-function drawQuests() {
-  $('pt').textContent = questId ? 'Quest' : 'Quests'; if (questId) return drawQuest(questId);
-  const ids = Object.keys(HINT), now = ids.filter(k => G.side[k] === 1), open = ids.filter(k => !G.side[k] && questOpen(k)), done = ids.filter(k => G.side[k] === 2), foc = G.focus && G.side[G.focus] === 1 ? G.focus : 'main';
-  const row = (k, t, d, e, c, f) => `<button data-quest="${k}" class="${c}"><b>${t}</b><small>${d}</small><em>${e}</em>${f === undefined ? '' : `<i class="qbar"><u style="width:${clamp(f, 0, 1) * 100}%"></u></i>`}</button>`;
-  body(`<h3>In progress</h3><div class="qlist">${G.stage < 11 ? row('main', 'The Lamp of Wickmere', STORY[G.stage].d(), foc === 'main' ? 'Following' : `Part ${G.stage + 1} of 11`, foc === 'main' ? 'on' : '', G.stage / 11) : G.stage < LASTSTAGE ? row('main2', 'The Seven Lights', STORY[G.stage].d(), foc === 'main' ? 'Following' : `Part ${G.stage - 10} of 9`, foc === 'main' ? 'on' : '', (G.stage - 11) / 9) : ''}${now.map(k => { const [a, b] = questNum(k); return row(k, SIDES[k].t, questReady(k) ? `Done. Go back to ${PEOPLE[giver(k)].n}.` : SIDES[k].d(), foc === k ? 'Following' : `${Math.min(a, b)}/${b}`, foc === k ? 'on' : '', a / b); }).join('')}</div>${G.stage >= LASTSTAGE && !now.length ? '<p class="none">Nothing in progress. Pick one below.</p>' : ''}
-    <h3>Ready to start (${open.length})</h3><div class="qlist">${open.map(k => row(k, SIDES[k].t, `Talk to ${PEOPLE[giver(k)].n} in ${townNear(...giverAt(k))}`, questLvl(k), '')).join('') || '<p class="none">You have started everything there is, for now.</p>'}</div>
-    ${done.length || G.stage >= 11 ? `<h3>Finished (${done.length + (G.stage >= 11 ? 1 : 0) + (G.stage >= LASTSTAGE ? 1 : 0)})</h3><div class="qlist">${G.stage >= LASTSTAGE ? row('main2', 'The Seven Lights', 'All seven lamps are burning.', 'Done', 'done') : ''}${G.stage >= 11 ? row('main', 'The Lamp of Wickmere', 'You brought back the light.', 'Done', 'done') : ''}${done.map(k => row(k, SIDES[k].t, `For ${PEOPLE[giver(k)].n}`, 'Done', 'done')).join('')}</div>` : ''}
-    <h3>Your records</h3><p>Places found: ${PLACES.filter(p => G.found[p[0]]).length} of ${PLACES.length}</p><p>Defeated: ${Object.entries(G.kills).filter(k => k[1] && MOBS[k[0]]).map(([k, n]) => `${MOBS[k].name} x${n}`).join(', ') || 'nothing yet'}</p>`);
-}
+function drawQuests() { $('pt').textContent = questId ? 'Quest' : 'Quests'; if (questId === 'main' || questId === 'main2') return drawQuest(questId); if (questId) return drawQuestPage(questId); drawQuestList(); }
 const townNear = (x, z) => { const t = TOWNS.map(t => [Math.hypot(t.x - x, t.z - z), t.n]).sort((a, b) => a[0] - b[0])[0]; return t[0] < 32 ? t[1] : regionAt(x, z).replace(/^The/, 'the'); };
 function drawQuest(id) {
   if (id === 'main2') return drawSecond();
@@ -89,10 +79,6 @@ function drawQuest(id) {
   if (main) {
     title = 'The Lamp of Wickmere'; const past = ['Talked to Elder Maren', 'Met Bram the smith', 'Forged an iron sword', 'Met Tamsin', 'Hunted four gloam wolves', 'Heard about the stolen key', 'Took the barrow key from Gulp', 'Entered the barrow', 'Defeated Old King Dowse', 'Lit the lamp', 'Told Maren the news']; part = st === 2 ? 'Finished' : `Part ${G.stage + 1} of 11: ${STORY[G.stage].t}`;
     list = past.slice(0, G.stage).map(t => li('ok', t)).join('') + (st === 2 ? '' : li('now', STORY[G.stage].d())) + (G.stage < 10 ? li('', `${10 - G.stage} more to come`) : ''); hints = MAINHINTS[Math.min(10, G.stage)]; spot = STORY[Math.min(11, G.stage)].at() || (G.stage === 2 ? [6, 52] : null); if (G.area !== over) spot = null; story = 'The village lamp went out, and the sun stopped rising. Find out who took its flame, and bring it back.'; reward = "The Lampkeeper's ring, coins and a lot of fighting experience";
-  } else {
-    const H = HINT[id], q = QUESTS[id], who = PEOPLE[giver(id)].n, at = giverAt(id), rdy = st === 1 && questReady(id), [a, b] = questNum(id), what = q ? q.doing : id === 'petals' ? 'Pick 5 moonpetals in the west wood.' : 'Catch and grill 4 trout.'; title = SIDES[id].t; reward = H.r; story = q ? q.offer : id === 'petals' ? 'Tamsin needs five moonpetals from the west wood. They only open in the dark.' : "Nobody dares walk to the lake, and Odo's pan is empty. He needs four grilled trout.";
-    part = st === 2 ? 'Finished' : st === 0 ? 'Not started' : rdy ? 'Part 3 of 3: go back for your reward' : 'Part 2 of 3: do the job'; list = li(st ? 'ok' : 'now', `Talk to ${who} in ${townNear(...at)}`) + li(st === 2 || rdy ? 'ok' : st === 1 ? 'now' : '', `${what}${st === 1 ? ` (${Math.min(a, b)}/${b})` : ''}`) + li(st === 2 ? 'ok' : rdy ? 'now' : '', `Go back to ${who}`);
-    hints = st === 0 || rdy ? [`${who} is in ${townNear(...at)}. ${G.area === over ? `That is ${steps(...at)} of you.` : ''}`, 'On the map, people with quests are marked with a yellow "!".', ...(st === 0 && questLvl(id) ? [`${questLvl(id)}. You are combat level ${combatLvl()}.`] : [])] : H.h; spot = st === 2 ? null : st === 0 ? at : questSpot(id);
   }
   const foc = main ? !(G.focus && G.side[G.focus] === 1) : G.focus === id; body(`<button data-quest="">Back to all quests</button><h3 class="main" style="font-size:22px">${title}</h3><p>${esc(story)}</p><h3>${part}</h3><ul class="steps">${list}</ul>${st === 2 ? '' : `<h3>Where to go and what to look for</h3><ul class="hints">${hints.map(h => `<li>${h}</li>`).join('')}</ul>${spot ? `<p><small>${G.area === over ? `The place to go is ${steps(...spot)} of you, in ${regionAt(...spot).replace(/^The/, 'the')}.` : 'Go back outside to go there.'}</small></p>` : ''}`}<h3>Reward</h3><p>${st === 2 ? 'You already have it.' : reward + '.'}</p><div class="row" id="qbtn"></div>`);
   const b = (t, f, big) => { const e = document.createElement('button'); e.textContent = t; if (big) e.className = 'big'; e.onclick = f; $('qbtn').append(e); };
