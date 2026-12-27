@@ -14,7 +14,7 @@ function drawIcons() { // photographs every item model once, for the bag
 }
 const gearIcon = g => ICON[g.kind + lookOf(g)];
 
-document.title = 'Runewick'; // older copies of the page still carry the first name
+document.title = 'Realms of Wickmere'; // older copies of the page still carry the first name
 
 // ---------- heads-up display ----------
 const logBox = $('log'); let changedFlag = true, banT, chatTab = 'all', chatShut = false;
