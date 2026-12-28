@@ -88,7 +88,7 @@ function populate() {
   chest('c6', over, -92, 48, .6, () => [{ coins: 1200 }, { gear: randomGear(['steel'], .2) }]); chest('c7', over, 172, 150, -HP2, () => [{ coins: 4000 }, { id: 'garnet', n: 2 }, { gear: randomGear(['barrow'], .25) }]); chest('c8', over, 84, -160, 0, () => [{ coins: 7000 }, { id: 'starore', n: 4 }, { gear: randomGear(['barrow'], .3) }]); chest('c9', over, -162, -172, .4, () => [{ coins: 20000 }, { id: 'dragonscale', n: 2 }, { gear: randomGear(['star'], .3) }]);
   fillTowns({ node, spread, fish, critter, mobs, chest });
 }
-const QUAIL = new THREE.MeshLambertMaterial({ vertexColors: true, color: '#b8946a' });
+const QUAIL = tinted('#b8946a');
 const WAYS = [['Wickmere', -5.6, 6.4], ['Saltmarket', 128, 24], ['Barleyholt', -114, 113.6], ['Sunscar camp', 118, 128], ['Hoarfell', 12, -132], ['the Cinderlands', -138, -114], ...NEWT.map(t => [t.n, t.x - 6, t.z + 8.6]), ...ISL.filter(i => !i.town).map(i => [i.n.replace(/^The/, 'the'), i.hub[0] - 5, i.hub[1] + 4.4])];
 function buildHome() { // seven looks for the plot in the northwest of Wickmere, one for each building step
   const x = -24, z = -14, w = '#eadcc0', beam = '#5a3d2c', layer = (...k) => { const g = group(...k); put(over, g, x, z); g.visible = false; return g; };

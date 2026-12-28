@@ -207,8 +207,8 @@ function groundColor(x, z, y, pd) {
 }
 const over = new Area('over', -R, -R, MW, 2 * R); over.y = groundY;
 for (let j = 0; j < 2 * R; j++) for (let i = 0; i < MW; i++) { const x = i - R + .5, z = j - R + .5; if (groundY(x, z) < -.42 || (Math.max(-x, Math.abs(z)) > 268 && edge(x, z) > .16)) over.blocked[j * MW + i] = 1; }
-function instanced(parts, spots, area, glow) { // spots: [x, z, scale, turn]
-  const g = parts.isBufferGeometry ? parts : fuse(parts, .07), m = new THREE.InstancedMesh(g, glow ? GLOW : MAT, spots.length), o = new THREE.Object3D();
+function instanced(parts, spots, area, glow, mat) { // spots: [x, z, scale, turn]
+  const g = parts.isBufferGeometry ? parts : fuse(parts, .07), m = new THREE.InstancedMesh(g, glow ? GLOW : mat || MAT, spots.length), o = new THREE.Object3D();
   m.castShadow = !glow; m.receiveShadow = !glow; m.frustumCulled = false;
   spots.forEach(([x, z, s = 1, r = 0, y], i) => { o.position.set(x, y ?? area.y(x, z), z); o.rotation.set(0, r, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
   area.root.add(m); return m;
@@ -217,11 +217,11 @@ const HOUSES = [], DOORS = [], ROOFS = [], DOCKS = [], ISLEDOCK = [[186, 52], [2
 const onDock = (x, z, m = 0) => ISLEDOCK.some(d => Math.abs(x - d[0]) < 7.5 + m && Math.abs(z - d[1]) < 1.6 + m) || [16, 34].some(d => x > 148 - m && x < 163.5 + m && Math.abs(z - d) < 1.6 + m), onPlot = (x, z, m = 1.9) => PLOTS.some(([a, b]) => Math.abs(x - a) < m && Math.abs(z - b) < m);
 const CH = 50, chunks = []; let mapPix = null;
 function scatter(parts, spots, opt = {}) { // same model many times, split into tiles so far ones are skipped
-  const g = fuse(parts, .07), by = {}, out = []; spots.forEach((s, i) => { (by[Math.floor(s[0] / CH) + ',' + Math.floor(s[1] / CH)] ||= []).push(i); });
-  for (const k in by) { const m = instanced(g, by[k].map(i => spots[i]), over); m.computeBoundingSphere(); if (opt.flat) m.castShadow = false; m.frustumCulled = !opt.nodes; const c = m.boundingSphere.center; chunks.push({ m, x: c.x, z: c.z, r: m.boundingSphere.radius, far: opt.far || 999 }); by[k].forEach((i, n) => { out[i] = [m, n]; }); }
+  const g = opt.leaf ? soften(fuse(parts, .07), .3) : fuse(parts, .07), by = {}, out = []; spots.forEach((s, i) => { (by[Math.floor(s[0] / CH) + ',' + Math.floor(s[1] / CH)] ||= []).push(i); });
+  for (const k in by) { const m = instanced(g, by[k].map(i => spots[i]), over, false, opt.wind ? BLADE : opt.leaf ? LEAF : null); m.computeBoundingSphere(); if (opt.flat) m.castShadow = false; m.frustumCulled = !opt.nodes; const c = m.boundingSphere.center; chunks.push({ m, x: c.x, z: c.z, r: m.boundingSphere.radius, far: opt.far || 999 }); by[k].forEach((i, n) => { out[i] = [m, n]; }); }
   return out;
 }
-function cullChunks(x, z, far) { if (G.area !== over) return; for (const c of chunks) c.m.visible = Math.hypot(c.x - x, c.z - z) - c.r < Math.min(far, c.far); }
+function cullChunks(x, z, far) { if (G.area !== over) return; for (const c of chunks) c.m.visible = Math.hypot(c.x - x, c.z - z) - c.r < Math.min(far, c.far < 100 ? c.far * GFXQ[GFX.now][3] : c.far); }
 function put(area, obj, x, z, ry = 0, r = 0, s = 1) { obj.position.set(x, area.y(x, z), z); obj.rotation.y = ry; if (s !== 1) obj.scale.setScalar(s); area.root.add(obj); if (r) { if (!area.settled) area.room(x, z, r); area.shape(obj, x, z); } return obj; }
 // ---------- finding a good place for a house: off the road, clear of its neighbours, with its door free ----------
 const FIELDS = [[-30, 34, -14, 45], [-152, 120, -122, 140]], BIGP = [], PADS = [];
@@ -242,7 +242,7 @@ function levelHouses() { // even ground under every building, so that no corner 
   const kids = over.root.children.filter(o => o.position.y !== -.1 && o.position.y !== WATER && !chunks.some(c => c.m === o && !o.isInstancedMesh)), m = new THREE.Matrix4(), ys = o => { if (!o.isInstancedMesh) return [groundY(o.position.x, o.position.z)]; const l = []; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); l.push(groundY(m.elements[12], m.elements[14])); } return l; }, was = kids.map(ys);
   for (const [q, e] of T) HGT[q] = lerp(HGT[q], e[0] / e[1], e[2]);
   kids.forEach((o, k) => { const now = ys(o); if (!o.isInstancedMesh) { if (o.position.x || o.position.z) o.position.y += now[0] - was[k][0]; return; } let ch = 0; now.forEach((y, i) => { const g = y - was[k][i]; if (!g) return; o.getMatrixAt(i, m); m.elements[13] += g; o.setMatrixAt(i, m); ch = 1; }); if (ch) o.instanceMatrix.needsUpdate = true; });
-  for (const c of chunks) { const g = c.m.geometry, p = g.attributes.position; if (c.m.isInstancedMesh || p.count !== 15000) continue; let ch = 0; for (let i = 0; i < p.count; i++) { const q = (p.getZ(i) + R) * N + p.getX(i) + R; if (T.has(q)) { p.setY(i, HGT[q]); ch = 1; } } if (ch) { p.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); } }
+  for (const c of chunks) { const g = c.m.geometry, p = g.attributes.position; if (!c.ground) continue; let ch = 0; for (let i = 0; i < p.count; i++) { const q = (p.getZ(i) + R) * N + p.getX(i) + R; if (T.has(q)) { p.setY(i, HGT[q]); ch = 1; } } if (ch) { p.needsUpdate = true; g.computeBoundingSphere(); } landNormals(g); }
 }
 function putHouse(x, z, w, d, a, b, c, ry, o = {}) { const at0 = [x, z]; [x, z] = houseAt(x, z, w, d, ry, true); const m = put(over, house(w, d, a, b, { roof2: c, ...o }), x, z, ry), W = ry % Math.PI ? d + 1 : w + 1, D = ry % Math.PI ? w + 1 : d + 1; for (let i = x - W / 2 + .01; i <= x + W / 2; i += .5) for (let j = z - D / 2 + .01; j <= z + D / 2; j += .5) { const c = over.cell(i, j); if (c >= 0) over.blocked[c] = 1; } over.shape(m, x, z); ROOFS.push({ o: m, x, z }); const s = Math.sin(ry), k = Math.cos(ry); over.lamps.push([x + s * (d / 2 + 1), 2, z + k * (d / 2 + 1), '#ffb765', 9]); HOUSES.push([x, z, ry % Math.PI ? d : w, ry % Math.PI ? w : d, ry, w, d]); DOORS.push([x + s * (d / 2 + .6), z + k * (d / 2 + .6), s, k]); return [x - at0[0], z - at0[1]]; }
 // ---------- keeping roads, doors and docks clear ----------
@@ -262,21 +262,41 @@ function clearTrees() { // once everything stands in its place: take away trees 
 }
 function putPost(x, z) { [x, z] = aside(x, z, .3, 2.7); put(over, PROPS.post(), x, z, 0, .2); over.lamps.push([x + .5, 2.3, z, '#ffc070', 11]); }
 const HP2 = Math.PI / 2; let lampTower;
+function landNormals(g) { const p = g.attributes.position, n = g.attributes.normal, h = (i, j) => HGT[clamp(j, 0, NZ - 1) * N + clamp(i, 0, N - 1)]; for (let q = 0; q < p.count; q++) { const i = p.getX(q) + R, j = p.getZ(q) + R, a = h(i - 1, j) - h(i + 1, j), b = h(i, j - 1) - h(i, j + 1), l = Math.hypot(a, 2, b); n.setXYZ(q, a / l, 2 / l, b / l); } n.needsUpdate = true; }
+const WATERU = { uDepth: { value: null } };
+function makeWater() { // water that knows how deep it is: clear and foamy at the edge, dark further out, with moving waves
+  const m = new THREE.MeshPhongMaterial({ color: '#ffffff', transparent: true, shininess: 140, specular: '#8f8474' });
+  m.onBeforeCompile = sh => { sh.uniforms.uT = TIMEU; sh.uniforms.uSky = SKYU; sh.uniforms.uDepth = WATERU.uDepth; sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
+    sh.fragmentShader = `varying vec3 vW; uniform float uT; uniform vec3 uSky; uniform sampler2D uDepth;
+      float wh(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+      float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), f.x), f.y); }
+      float wave(vec2 p) { return wn(p * .5 + vec2(uT * .16, uT * .1)) * .55 + wn(p * 1.15 - vec2(uT * .2, uT * .13)) * .3 + wn(p * 2.6 + vec2(-uT * .26, uT * .3)) * .15; }\n` + sh.fragmentShader
+      .replace('#include <normal_fragment_begin>', `float wx = wave(wp + vec2(.22, 0.)), wz = wave(wp + vec2(0., .22)); vec3 normal = normalize((viewMatrix * vec4(normalize(vec3((w0 - wx) * 1.15, 1., (w0 - wz) * 1.15)), 0.)).xyz); vec3 nonPerturbedNormal = normal;`)
+      .replace('#include <color_fragment>', `vec2 wp = vW.xz + 900.; float w0 = wave(wp); float dp = 0.; vec2 uv = (vW.xz + 300.5) / vec2(${N}., ${NZ}.); if (uv.x > 0. && uv.x < 1. && uv.y > 0. && uv.y < 1.) dp = max(0., ${(-WATER).toFixed(2)} * -1. - (texture2D(uDepth, uv).r * 4. - 3.)); else dp = 2.;
+        float far = smoothstep(0., 1.5, dp); vec3 wc = mix(vec3(.16, .56, .55), vec3(.035, .2, .31), far); float edge = dp + (w0 - .5) * .22, fo = smoothstep(.1, .045, edge) + .6 * smoothstep(.035, 0., abs(edge - .24 - .1 * sin(uT * .8 + wn(wp * .3) * 6.))) * smoothstep(.35, .6, wn(wp * 1.7 + uT * .1));
+        diffuseColor.rgb = mix(wc, vec3(.95), clamp(fo, 0., 1.) * .85); diffuseColor.a = mix(mix(.42, .9, far), .92, clamp(fo, 0., 1.));`)
+      .replace('#include <opaque_fragment>', `{ vec3 V = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normal, V), 0., 1.), 3.); outgoingLight = mix(outgoingLight, uSky * .72, fr * .6); diffuseColor.a = min(1., diffuseColor.a + fr * .4); } #include <opaque_fragment>`.replace('} #include', '}\n#include')); };
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(1700, 1300), m); w.rotation.x = -HP2; w.position.set(100, WATER, 0); w.receiveShadow = false; WATERU.mesh = w; return w;
+}
+function depthMap() { const d = new Uint8Array(N * NZ); for (let i = 0; i < d.length; i++) d[i] = clamp((HGT[i] + 3) / 4, 0, 1) * 255; const t = new THREE.DataTexture(d, N, NZ, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; WATERU.uDepth.value = t; }
 function buildOverworld() {
   over.base = over.blocked.slice(); // water and cliffs
   mapPix = new Uint8ClampedArray(MW * 2 * R * 4);
-  for (let cj = 0; cj < 12; cj++) for (let ci = 0; ci < MW / 50; ci++) {
-    const pos = new Float32Array(2500 * 18), col = new Float32Array(2500 * 18); let o = 0;
-    for (let j = cj * 50; j < cj * 50 + 50; j++) for (let i = ci * 50; i < ci * 50 + 50; i++) {
-      const q = j * N + i, a = HGT[q], b = HGT[q + 1], d = HGT[q + N], e = HGT[q + N + 1], x = i - R, z = j - R, y = (a + b + d + e) / 4, c = groundColor(x + .5, z + .5, y, (PD[q] + PD[q + N + 1]) / 2);
-      const h1 = .96 + hash(x, z) * .08, h2 = .96 + hash(z, x) * .08, set = (px, py, pz, h) => { pos[o] = px; pos[o + 1] = py; pos[o + 2] = pz; col[o] = c.r * h; col[o + 1] = c.g * h; col[o + 2] = c.b * h; o += 3; };
-      set(x, a, z, h1); set(x, d, z + 1, h1); set(x + 1, b, z, h1); set(x + 1, b, z, h2); set(x, d, z + 1, h2); set(x + 1, e, z + 1, h2);
-      if (y < WATER) c.copy(hx('#5aa7ba')); else c.multiplyScalar(clamp(.9 + (e - a) * -.25, .5, 1.25)); c.convertLinearToSRGB(); const p = (j * MW + i) * 4; mapPix[p] = c.r * 255; mapPix[p + 1] = c.g * 255; mapPix[p + 2] = c.b * 255; mapPix[p + 3] = 255;
+  { // the ground: colours are worked out for each tile, then blended between tiles
+    const W = MW, H = 2 * R, cols = new Float32Array(W * H * 3), c = new THREE.Color();
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const q = j * N + i, a = HGT[q], e = HGT[q + N + 1], x = i - R, z = j - R, y = (a + HGT[q + 1] + HGT[q + N] + e) / 4; c.copy(groundColor(x + .5, z + .5, y, (PD[q] + PD[q + N + 1]) / 2)); const o = (j * W + i) * 3; cols[o] = c.r; cols[o + 1] = c.g; cols[o + 2] = c.b;
+      if (y < WATER) c.copy(hx('#5aa7ba')); else c.multiplyScalar(clamp(.9 + (e - a) * -.25, .5, 1.25)); c.convertLinearToSRGB(); const p = (j * W + i) * 4; mapPix[p] = c.r * 255; mapPix[p + 1] = c.g * 255; mapPix[p + 2] = c.b * 255; mapPix[p + 3] = 255;
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, MAT); m.receiveShadow = true; over.root.add(m); const c = g.boundingSphere; chunks.push({ m, x: c.center.x, z: c.center.z, r: c.radius, far: 999 });
+    const idx = new Uint16Array(15000); let n = 0; for (let j = 0; j < 50; j++) for (let i = 0; i < 50; i++) { const a = j * 51 + i; idx.set([a, a + 51, a + 1, a + 1, a + 51, a + 52], n); n += 6; } const ix = new THREE.BufferAttribute(idx, 1);
+    for (let cj = 0; cj < 12; cj++) for (let ci = 0; ci < W / 50; ci++) {
+      const pos = new Float32Array(2601 * 3), col = new Float32Array(2601 * 3), nor = new Float32Array(2601 * 3); let o = 0;
+      for (let j = cj * 50; j <= cj * 50 + 50; j++) for (let i = ci * 50; i <= ci * 50 + 50; i++) { pos[o] = i - R; pos[o + 1] = HGT[j * N + i]; pos[o + 2] = j - R; for (let k = 0; k < 3; k++) { let v = 0, w = 0; for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= W || q >= H) continue; v += cols[(q * W + p) * 3 + k]; w++; } col[o + k] = v / w; } o += 3; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(ix); landNormals(g); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, GROUND); m.receiveShadow = true; over.root.add(m); const s = g.boundingSphere; chunks.push({ m, ground: 1, x: s.center.x, z: s.center.z, r: s.radius, far: 999 });
+    }
   }
-  { const w = new THREE.Mesh(new THREE.PlaneGeometry(1700, 1300), new THREE.MeshPhongMaterial({ color: '#4f9db0', transparent: true, opacity: .78, shininess: 90, specular: '#ffe2b8' })); w.rotation.x = -HP2; w.position.set(100, WATER, 0); over.root.add(w); }
+  over.root.add(makeWater());
   // Wickmere
   for (const h of [[-12, 11, 7, 5.5, '#eadcc0', '#a8503c', '#b65c44', 0], [13, 11, 6.5, 5, '#d8cdb8', '#4d6b78', '#5a7986', 0], [-13, 29, 6, 5, '#e6d2b2', '#6f7d45', '#7c8b4f', HP2], [13.5, 28, 6, 5, '#efe3cc', '#8a4a5a', '#985768', -HP2], [-7.4, 40, 6, 5, '#e2d3b4', '#a8703c', '#b67c46', 0], [27, 20, 8, 6.5, '#d8d4c8', '#3f7f8a', '#4c8d98', -HP2]]) var moved = putHouse(...h);
   const sign = (x, z, ry) => { const s = PROPS.coinSign(); s.position.set(x, groundY(x, z) + 3.4, z); s.rotation.y = ry; over.root.add(s); };
@@ -311,6 +331,7 @@ function buildOverworld() {
   for (let i = 0; i < 190; i++) { const x = -284 + rnd() * 190, z = -284 + rnd() * 200; if (LAND.ash(x, z) < .8 || CLEAR.some(c => Math.hypot(x - c[0], z - c[1]) < c[2] + 1.5) || Math.hypot(x + 150, z + 150) < 13 || pathDist(x, z) < 4 || !over.free(x, z) || !flatAt(x, z, 2.2) || BIGP.some(p => Math.hypot(x - p[0], z - p[1]) < p[2] + 2.8)) continue; BIGP.push([x, z, 2]); put(over, PROPS.spire(), x, z, rnd() * 6, 1.8, .7 + rnd() * .7); over.lamps.push([x + .8, 1.4, z + 1.6, '#ff7a3a', 12]); }
   buildTowns(); // towns.js: the newer towns, more buildings everywhere, and everything along the roads
   // trees, grass, flowers, rocks
+  DET = 1;
   const used = {}, key = (x, z) => Math.floor(x / 3) + ',' + Math.floor(z / 3), clearOf = (x, z, d) => pathDist(x, z) > d && over.free(x, z) && !CLEAR.some(c => Math.hypot(x - c[0], z - c[1]) < c[2]) && !(x < -14 && x > -32 && z > 32 && z < 47) && !(x < -116 && x > -153 && z > 119 && z < 141);
   const spots = TREES.map(() => []);
   for (let i = 0; i < 60000; i++) {
@@ -324,9 +345,9 @@ let w = rnd() * land.trees.reduce((n, q) => n + q[1], 0), t = land.trees[0][0]; 
     let w = rnd() * L.trees.reduce((n, t) => n + t[1], 0), t = L.trees[0][0]; for (const [n, v] of L.trees) { w -= v; if (w < 0) { t = n; break; } } used[k] = [x, z]; spots[t].push([x, z, .85 + rnd() * .5, rnd() * 6]);
   }
   const all = spots.flat(), st = scatter([cyl(.24, .3, .4, 7, '#6b4630', 0, .2), cyl(.2, .2, .03, 7, '#d9b17c', 0, .41)], all.map(s => [s[0], s[1], .001]), { nodes: 1, far: 70 }); let si = 0;
-  spots.forEach((list, k) => { const m = scatter(TREES[k], list, { nodes: 1 }); list.forEach((s, i) => { over.block(s[0], s[1], .35); addNode('tree' + k, over, s[0], s[1], { inst: m[i][0], idx: m[i][1], spot: s, stumps: st[si][0], sidx: st[si++][1] }); }); });
+  spots.forEach((list, k) => { const m = scatter(TREES[k], list, { nodes: 1, leaf: 1 }); list.forEach((s, i) => { over.block(s[0], s[1], .35); addNode('tree' + k, over, s[0], s[1], { inst: m[i][0], idx: m[i][1], spot: s, stumps: st[si][0], sidx: st[si++][1] }); }); });
   const many = (n, d, f = () => true, s0 = .7) => { const a = []; for (let i = 0; i < n * 9 && a.length < n; i++) { const x = rnd() * 580 - 290, z = rnd() * 580 - 290; if (over.free(x, z) && !onPlot(x, z) && !onDock(x, z, 1) && Math.hypot(x, z - 19) > 8 && Math.hypot(x - 122, z - 24) > 12 && f(x, z) && pathDist(x, z) > d) a.push([x, z, s0 + rnd() * .7, rnd() * 6]); } return a; };
-  const green = (x, z) => !['snow', 'ash', 'desert', 'canyon', 'crystal', 'storm'].includes(landAt(x, z)), F = { flat: 1, far: 62 };
+  const green = (x, z) => !['snow', 'ash', 'desert', 'canyon', 'crystal', 'storm'].includes(landAt(x, z)), F = { flat: 1, far: 62, wind: 1 };
   scatter([0, 1, 2, 3, 4].map(i => [place(new THREE.ConeGeometry(.05, .5, 3), Math.sin(i * 1.3) * .14, .22, Math.cos(i * 1.3) * .14, .25 * Math.cos(i), 0, .25 * Math.sin(i)), i % 2 ? '#8dbb55' : '#76a54c']), many(27000, 1.9, green), F);
   for (const c of ['#f3e9d2', '#e86f5c', '#8f7fe0']) scatter([cyl(.015, .015, .36, 3, '#5f9148', 0, .18), ball(.075, c, 0, .4), ball(.03, '#f5d35a', 0, .46), cyl(.015, .015, .26, 3, '#5f9148', .16, .13, .05), ball(.06, c, .16, .28, .05)], many(1400, 2, green), F);
   scatter([0, 1, 2, 3].map(i => cyl(.02, .03, 1.3 + i * .15, 3, '#7c8f4a', Math.sin(i * 2) * .16, .65, Math.cos(i * 2) * .16, .08)).concat([cyl(.06, .06, .3, 5, '#7a5236', 0, 1.35, .16)]), many(260, 2, (x, z) => LAND.marsh(x, z) > .6 && groundY(x, z) < .3), F);
@@ -336,7 +357,7 @@ let w = rnd() * land.trees.reduce((n, q) => n + q[1], 0), t = land.trees[0][0]; 
   scatter([cyl(.05, .07, .22, 6, '#efe4cf', 0, .11), [place(new THREE.SphereGeometry(.17, 7, 4, 0, 6.3, 0, 1.6), 0, .19), '#cf4f42'], cyl(.03, .04, .14, 6, '#efe4cf', .2, .07), [place(new THREE.SphereGeometry(.1, 6, 3, 0, 6.3, 0, 1.6), .2, .12), '#cf4f42']], many(520, 2, (x, z) => LAND.wood(x, z) > .6 || LAND.elder(x, z) > .6), F);
   scatter([0, 1, 2, 3, 4].map(i => ball(.13, i % 2 ? '#a878b8' : '#8f5fa0', Math.sin(i * 1.3) * .2, .16 + (i % 3) * .08, Math.cos(i * 1.3) * .2)), many(1500, 2, (x, z) => LAND.moor(x, z) > .5), F); scatter([0, 1, 2, 3, 4, 5].map(i => box(.09, .015, .07, i % 2 ? '#f7c4d2' : '#ee9fb6', Math.sin(i * 2.1) * .5, .05, Math.cos(i * 1.7) * .5, 0, i)), many(1500, 1, (x, z) => LAND.cherry(x, z) > .5), F);
   scatter([0, 1, 2, 3, 4].map(i => cone(.12, 1, 3, i % 2 ? '#3f9a4a' : '#58b858', Math.sin(i * 1.26) * .32, .32, Math.cos(i * 1.26) * .32, Math.cos(i * 1.26) * 1, 0, -Math.sin(i * 1.26) * 1)), many(420, 2, (x, z) => LAND.jungle(x, z) > .5), F); scatter([rock(.7, '#a8553a', 0, .25, 0, .4, .2, 0, 1.3, .8, 1), rock(.4, '#c9744a', .5, .1, .3, 1)], boulders(many(220, 2.4, (x, z) => LAND.canyon(x, z) > .6))); scatter([gem(.22, '#8fb8ff', 0, .3, 0, .2, 0, .2, 1, 2, 1), gem(.16, '#c9a2ff', .25, .2, .1, 0, 0, -.5, 1, 2, 1)], many(320, 2, (x, z) => LAND.crystal(x, z) > .6), F);
-  buildIsles(clearOf, F); over.settle();
+  buildIsles(clearOf, F); over.settle(); DET = 2; depthMap();
 }
 { const y0 = over.y; over.y = (x, z) => x > 148 && onDock(x, z) && x > 148.6 ? Math.max(.05, y0(x, z)) : y0(x, z); }
 

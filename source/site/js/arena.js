@@ -3,9 +3,9 @@
 const FADE = MAT.clone(), FADEG = GLOW.clone(); for (const m of [FADE, FADEG]) Object.assign(m, { transparent: true, opacity: .2, depthWrite: false }); let roofT = 0; const _ray = new THREE.Ray(), _hit = new V3();
 function seeThrough(dt) {
   roofT -= dt; if (roofT > 0) return; roofT = .08; _ray.origin.set(P.x, P.y + 1.1, P.z); _ray.direction.copy(camera.position).sub(_ray.origin); const far = _ray.direction.length(); _ray.direction.normalize();
-  for (const h of ROOFS) { let on = false; if (G.area === over && Math.abs(h.x - P.x) < 34 && Math.abs(h.z - P.z) < 34) { h.box ||= new THREE.Box3().setFromObject(h.o).expandByScalar(-.2); on = !!_ray.intersectBox(h.box, _hit) && _hit.distanceTo(_ray.origin) < far; } if (on !== !!h.on) { h.on = on; h.o.traverse(m => { if (!m.isMesh) return; if (on) { m.userData.was = m.material; m.material = m.material === GLOW ? FADEG : FADE; } else if (m.userData.was) m.material = m.userData.was; }); } }
+  for (const h of ROOFS) { let on = false; if (G.area === over && Math.abs(h.x - P.x) < 34 && Math.abs(h.z - P.z) < 34) { h.box ||= new THREE.Box3().setFromObject(h.o).expandByScalar(-.2); on = !(inHome >= 0 && HOMES[inHome].R === h) && !!_ray.intersectBox(h.box, _hit) && _hit.distanceTo(_ray.origin) < far; } if (on !== !!h.on) { h.on = on; h.o.traverse(m => { if (!m.isMesh) return; if (on) { m.userData.was = m.material; m.material = m.material === GLOW ? FADEG : FADE; } else if (m.userData.was) m.material = m.userData.was; }); } }
 }
-function playTick(dt) { seeThrough(dt); ringTick(dt); for (const s of SPINS) s.rotation.z += dt * .5; }
+function playTick(dt) { seeThrough(dt); insideTick(dt); ringTick(dt); for (const s of SPINS) s.rotation.z += dt * .5; }
 
 // ---------- the proving rings: five waves of monsters near your own level ----------
 const WAVE = { on: false, n: 0, list: [], t: 0, at: null };
