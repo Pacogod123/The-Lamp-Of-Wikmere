@@ -14,7 +14,7 @@ function drawBag() {
   const s = stats(), used = G.bag.length, w = WITHBAG[openPanel], stat = (n, v) => `<div><dt>${n}</dt><dd>${v}</dd></div>`;
   $('bagN').textContent = `${used}/${BAG}`; $('bagN').classList.toggle('full', used >= BAG); $('bagPin').setAttribute('aria-pressed', bagPin); $('bagPin').textContent = bagPin ? 'Pinned' : 'Pin';
   $('bagb').innerHTML = `<div class="gearrow"><div class="doll">${DOLL.map(k => { if (!k) return '<span></span>'; const g = G.gear[k], ic = g ? gearIcon(g) : ICON[GHOST[k] + 'iron']; return `<button class="slot${g ? '' : ' ghost'}" data-worn="${k}" ${g ? `style="--r:${RARITY[g.rarity].c}"` : ''} aria-label="${SLOTS[k]}: ${g ? esc(g.name) : 'empty'}">${ic ? `<img src="${ic}" alt="" draggable="false">` : ''}</button>`; }).join('')}</div>
-    <dl class="stats">${stat('Damage', Math.round(s.dmg)) + stat('Defence', s.def) + stat('Critical', s.crit + '%') + stat('Health', s.max)}</dl></div>
+    <dl class="stats">${stat('Highest hit', s.maxHit) + stat('Defence', s.def) + stat('Critical', s.crit + '%') + stat('Health', s.max)}</dl></div>
     <div class="grid baggrid">${Array.from({ length: Math.max(BAG, used) }, (_, i) => slotHtml(G.bag[i], i).replace('<img ', '<img draggable="false" ')).join('')}</div>
     <footer><span class="coinline"><img src="${ICON.coins}" alt="Coins">${G.coins.toLocaleString()}</span><em>${w ? w[0] : 'Right-click for more'}</em>${openPots(G.bag).length ? '<button data-decant="1" title="Pour open potion bottles together into full ones">Decant</button>' : ''}<button data-sort="bag">Sort</button></footer>`;
 }
