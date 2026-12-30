@@ -501,7 +501,7 @@ function walkTo() {
 function updateCamera(dt) {
   if (FILM) return filmCam(dt);
   if (keys.ArrowLeft || keys.KeyQ) { cam.yaw -= dt * 1.9; cam.north = false; } if (keys.ArrowRight || keys.KeyE) { cam.yaw += dt * 1.9; cam.north = false; } if (cam.north) { const a = Math.atan2(Math.sin(-cam.yaw), Math.cos(-cam.yaw)); cam.yaw += a * Math.min(1, dt * 9); if (Math.abs(a) < .004) { cam.yaw = 0; cam.north = false; } } if (keys.ArrowUp) cam.pitch += dt; if (keys.ArrowDown) cam.pitch -= dt;
-  cam.pitch = clamp(cam.pitch, .38, 1.35); cam.dist = clamp(cam.dist, 8, 27); let k = 1 - Math.exp(-dt * 9);
+  cam.pitch = clamp(cam.pitch, cam.near ? .06 : .38, 1.35); cam.dist = clamp(cam.dist, cam.near ? 3.2 : 8, 27); let k = 1 - Math.exp(-dt * 9);
   let tx_ = P.x, tz_ = P.z, ty = P.y + 1.2, dist = cam.dist, pitch = cam.pitch;
   if (!G.started) { cam.yaw += calm ? 0 : dt * .05; tx_ = 1; tz_ = 20; ty = 3; dist = 25; pitch = .4; }
   if (cam.cine > 0) { cam.cine -= dt; tx_ = 0; tz_ = 18; ty = 6; dist = 24; pitch = .3; k = 1 - Math.exp(-dt * 2); }

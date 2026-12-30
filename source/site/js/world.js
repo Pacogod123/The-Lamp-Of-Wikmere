@@ -1,6 +1,7 @@
 // World: the overworld terrain, the barrow dungeon, walkability and path-finding.
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-const vnoise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
+const HK = { x: new Int32Array(65536).fill(1e9), y: new Int32Array(65536), v: new Float64Array(65536) }, hashI = (i, j) => { const k = (i * 131 + j * 7919) & 65535; if (HK.x[k] === i && HK.y[k] === j) return HK.v[k]; HK.x[k] = i; HK.y[k] = j; return HK.v[k] = hash(i, j); }; // the same corners are asked for again and again while the ground is made
+const vnoise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return lerp(lerp(hashI(i, j), hashI(i + 1, j), u), lerp(hashI(i, j + 1), hashI(i + 1, j + 1), u), v); };
 const fbm = (x, y) => vnoise(x, y) * .55 + vnoise(x * 2.1, y * 2.1) * .3 + vnoise(x * 4.3, y * 4.3) * .15;
 
 // An area is a walkable map with its own scene group, creatures and light sources.

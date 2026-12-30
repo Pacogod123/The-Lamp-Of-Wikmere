@@ -4,18 +4,18 @@ const V3 = THREE.Vector3;
 const TIMEU = { value: 0 }, SKYU = { value: new THREE.Color('#cfe0ff') };
 function polish(mat, o = {}) { // soft light round the edges, a sheen on metal, and leaves that move in the wind
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uT = TIMEU; sh.uniforms.uSky = SKYU;
-    sh.vertexShader = 'attribute float shine;\nvarying float vShine;\nuniform float uT;\n' + (o.ground ? 'varying vec3 vW;\n' : '') + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.uniforms.uWind = { value: +(o.wind || 0) }; sh.uniforms.uT = TIMEU; sh.uniforms.uSky = SKYU;
+    sh.vertexShader = 'attribute float shine;\nvarying float vShine;\nuniform float uT;\nuniform float uWind;\n' + (o.ground ? 'varying vec3 vW;\n' : '') + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vShine = shine;${o.ground ? ' vW = position;' : ''}${o.wind ? `
       #ifdef USE_INSTANCING
-        vec3 ip = vec3(instanceMatrix[3]); float hh = max(0., position.y), g = uT * 1.5 + ip.x * .35 + ip.z * .27, bend = ${o.wind} * hh * hh; transformed.x += (sin(g) + .5 * sin(g * 2.3 + position.z * 1.7)) * bend; transformed.z += (cos(g * .8) + .4 * sin(g * 2.7 + position.x * 1.9)) * bend * .8;
+        vec3 ip = vec3(instanceMatrix[3]); float hh = max(0., position.y), g = uT * 1.5 + ip.x * .35 + ip.z * .27, bend = uWind * hh * hh; transformed.x += (sin(g) + .5 * sin(g * 2.3 + position.z * 1.7)) * bend; transformed.z += (cos(g * .8) + .4 * sin(g * 2.7 + position.x * 1.9)) * bend * .8;
       #endif` : ''}`);
     sh.fragmentShader = 'varying float vShine;\nuniform vec3 uSky;\n' + (o.ground ? 'varying vec3 vW;\nfloat h2(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }\nfloat n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }\n' : '') + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>' + (o.ground ? `
         { vec2 q = vW.xz + 700.; float a = n2(q * .55), b = n2(q * 2.3), c = n2(q * vec2(9., 13.)); float d = clamp(1.25 - vViewPosition.z / 46., 0., 1.); diffuseColor.rgb *= 1. + (a - .5) * .17 + (b - .5) * .13 + (c - .5) * .2 * d; }` : ''))
       .replace('#include <opaque_fragment>', `{
         vec3 V = normalize(vViewPosition), up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float nv = clamp(dot(normal, V), 0., 1.), rim = pow(1. - nv, 3.2);
-        ${o.ground ? '' : 'outgoingLight += uSky * (diffuseColor.rgb * .75 + .05) * rim * (.45 + .55 * dot(normal, up));'}
+        ${o.ground ? '' : 'outgoingLight += uSky * (diffuseColor.rgb * .75 + .05) * rim * max(0., .45 + .55 * dot(normal, up));'}
         #if NUM_DIR_LIGHTS > 0
         if (vShine > .02) { vec3 L = directionalLights[0].direction, H = normalize(L + V), R = reflect(-V, normal); float sp = pow(max(dot(normal, H), 0.), 46.), sky = smoothstep(-.25, .75, dot(R, up)), band = smoothstep(.0, .12, dot(R, up)) - .55 * smoothstep(.12, .5, dot(R, up));
           outgoingLight = mix(outgoingLight, outgoingLight * .72 + diffuseColor.rgb * uSky * (sky * .75 + band * .55), vShine) + directionalLights[0].color * sp * vShine * .3; }
@@ -23,7 +23,7 @@ function polish(mat, o = {}) { // soft light round the edges, a sheen on metal, 
       }
       #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'polish' + (o.wind || '') + (o.ground || ''); mat.userData.opt = o; return mat;
+  mat.customProgramCacheKey = () => 'polish' + (o.wind ? 'wind' : '') + (o.ground || ''); mat.userData.opt = o; return mat;
 }
 const MAT = polish(new THREE.MeshLambertMaterial({ vertexColors: true })), LEAF = polish(new THREE.MeshLambertMaterial({ vertexColors: true }), { wind: '.02' }), BLADE = polish(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wind: '.26' }), GROUND = polish(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground: 1 });
 const tinted = c => polish(new THREE.MeshLambertMaterial({ vertexColors: true, color: c }));
