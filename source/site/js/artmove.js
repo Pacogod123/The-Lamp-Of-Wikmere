@@ -30,6 +30,15 @@ function mvOld(m, Q) { // the pose made in code, read from the old body
   set('pelvis', hip); set('spine_01', t.copy(hip).slerp(to, .35)); set('spine_02', t.copy(hip).slerp(to, .7)); set('spine_03', to); set('neck_01', t.copy(to).slerp(hd, .5)); set('Head', hd);
   for (const [s, arm, leg] of [['_l', m.armL, m.legL], ['_r', m.armR, m.legR]]) { set('clavicle' + s, to); set('upperarm' + s, t.copy(to).multiply(arm.quaternion)); set('lowerarm' + s, t.multiply(arm.low.quaternion)); set('hand' + s, t); set('thigh' + s, t.copy(hip).multiply(leg.quaternion)); set('calf' + s, t.multiply(leg.low.quaternion)); set('foot' + s, t); set('ball' + s, t); }
 }
+const MVSH = { d: new THREE.Vector3(), n: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), M: new THREE.Matrix4(), q: new THREE.Quaternion(), strap: new THREE.TorusGeometry(1, .13, 6, 20).rotateX(HP2).scale(1, 2.6, 1), leather: new THREE.MeshLambertMaterial({ color: '#5a3a26' }) };
+function mvShield(m, A) { // the handle on the back of the shield lies in the fist, and a strap goes round the forearm
+  const { d, n, x, y, M, q } = MVSH, el = A.P1[BN.lowerarm_l], hd = A.P1[BN.hand_l], h = BN.hand_l, S = A.S; d.copy(hd).sub(el); const len = d.length(); d.divideScalar(len);
+  q.copy(A.rig.rot[h]).invert().premultiply(A.Q[h]); n.set(0, 1, 0).applyQuaternion(q); // the back of the hand
+  x.set(.8, 0, .55); n.addScaledVector(d, -n.dot(d)).normalize(); x.addScaledVector(d, -x.dot(d)); if (A.key !== 'death') n.addScaledVector(x, lerp(.6, 2.6, smooth(.55, .95, n.y))); n.normalize(); y.copy(d).negate(); x.crossVectors(y, n); // never edge on to the arm, and turned a little away from the body
+  A.left.quaternion.setFromRotationMatrix(M.makeBasis(x, y, n)); A.left.position.set(.085, -.036, .012).applyQuaternion(q).add(hd).addScaledVector(n, .036 / S); m.off.position.set(0, 0, 0); m.off.rotation.set(0, 0, 0);
+  const it = m.off.children[0]; let st = it.userData.strap; if (!st) { st = it.userData.strap = new THREE.Mesh(MVSH.strap, MVSH.leather); st.castShadow = true; it.add(st); } // the strap follows the arm
+  const r = A.wear?.body?.kind === 'armour' ? .075 : .06; y.copy(d).multiplyScalar(len * .42).add(el).sub(A.left.position); q.copy(A.left.quaternion).invert(); y.applyQuaternion(q).multiplyScalar(S); const far = Math.max(r, .03 - y.z); st.position.set(y.x, y.y, y.z + (far - r) / 2); st.scale.set(r, r, (far + r) / 2);
+}
 function artSync(m, a = {}, t = 0, dt = 0) {
   const A = m.art, { bones, rig, Q, fist, left, S } = A, { u, v, w, QP, QA, QB, pA, pB, pP } = MVT, h = rig.loc[0].y, old = p => { mvOld(m, QP); p[0] = m.hips.position.x / S / h; p[1] = 1 + (m.hips.position.y - m.h0) / m.h0; p[2] = m.hips.position.z / S / h; };
   const g = mvWalk(m, A, a, t, dt), verb = a.act >= 0 || m.verb && !(a.act >= 0) ? m.verb : null; let key = '', code = 0, jump = false; // what is going on now
@@ -40,7 +49,7 @@ function artSync(m, a = {}, t = 0, dt = 0) {
     const c = MVHIT[key]; if (code) old(pP); else if (c) mvAt(c[0], act < .5 ? lerp(c[1], c[2], act * 2) : lerp(c[2], c[3], act * 2 - 1), rig.rot, QB, pB);
     else { const d = ANIMDATA[key].d; mvAt(key, key === 'death' ? Math.min(d, A.kt * 1.45) : key === 'pickup' ? (1 - m.grabT / .5) * d : key === 'use' ? act * d : mvLoop(A.kt, d), rig.rot, QB, pB); }
     const src = code ? QP : QB, ps = code ? pP : pB, legs = key === 'death' || key === 'ride' || code && ['leap', 'spin'].includes(verb) ? 0 : g; if (legs > .02) { mvMix(QA, src, 1 - legs, MVLEG); mvMix(QA, src, 1, MVUP); for (let i = 0; i < 3; i++) pA[i] = lerp(ps[i], pA[i], legs); } else mvMix(QA, src, 1, null, pA, ps);
-    if (key === 'ride') pA[1] = 1; if (key === 'ride') for (const [s, k] of [['_l', 1], ['_r', -1]]) for (const b of ['thigh', 'calf', 'foot', 'ball']) QA[BN[b + s]].premultiply(u.setFromAxisAngle(w.set(0, 0, 1), k * .34)).premultiply(u.setFromAxisAngle(w.set(1, 0, 0), .3));
+    if (key === 'ride') pA[1] = A.ride === 2 ? A.seatH || .62 : 1; if (key === 'ride' && A.ride !== 2) for (const [s, k] of [['_l', 1], ['_r', -1]]) for (const b of ['thigh', 'calf', 'foot', 'ball']) QA[BN[b + s]].premultiply(u.setFromAxisAngle(w.set(0, 0, 1), k * .34)).premultiply(u.setFromAxisAngle(w.set(1, 0, 0), .3));
   }
   if (m.ouch > 0 && !(a.dead > 0) && !A.hard) { mvAt('hit', (1 - m.ouch) * ANIMDATA.hit.d, rig.rot, QB, pB); mvMix(QA, QB, Math.sin(Math.min(1, m.ouch * 1.2) * Math.PI) * .7, MVUP); }
   if (A.gown && key !== 'ride' && key !== 'death') for (const s of ['_l', '_r']) for (const b of ['thigh', 'calf']) QA[BN[b + s]].slerp(rig.W[BN[b + s]], b === 'thigh' ? .3 + g * .18 : .45 + g * .25); // a long skirt keeps the steps short
@@ -53,8 +62,7 @@ function artSync(m, a = {}, t = 0, dt = 0) {
   // what is held: in the old poses the arm decides where a weapon points, in the new ones the fist does
   const gw = A.gw = lerp(A.gw ?? 1, code ? 0 : 1, dt ? 1 - Math.exp(-dt * 16) : 1), it = m.grip.children[0], hr = BN.hand_r; fist.quaternion.copy(Q[hr]).multiply(u.copy(rig.W[hr]).invert()); fist.position.copy(P1[hr]);
   if (gw > .01) { const D = MVT.t.copy(Q[hr]).multiply(u.copy(rig.rot[hr]).invert()); w.set(-.085, -.035, .0).applyQuaternion(D).add(P1[hr]); D.multiply(it?.userData.turn ? MVEDGE : MVFLAT).multiply(u.copy(m.grip.quaternion).invert()); w.sub(v.copy(m.grip.position).multiply(fist.scale).applyQuaternion(D)); fist.quaternion.slerp(D, gw); fist.position.lerp(w, gw); }
-  const ll = BN.lowerarm_l; left.quaternion.copy(Q[ll]).multiply(u.copy(rig.W[ll]).invert()); left.position.copy(P1[ll]);
-  if (A.cape) { const c = A.cape; u.copy(Q[BN.spine_03]).multiply(MVT.t.copy(rig.W[BN.spine_03]).invert()); c.position.set(0, -.03, -.075).applyQuaternion(u).add(P1[BN.neck_01]); c.quaternion.copy(u); if (m.cape) c.quaternion.multiply(u.identity().slerp(m.cape.quaternion, lerp(1, .42, smooth(1.5, 4, A.sp || 0)))); }
+  if (m.off.children.length) mvShield(m, A);
 }
 { const a = animate; animate = (m, o, t, dt) => { a(m, o, t, dt); if (m.art) artSync(m, o, t, dt); }; }
 { const s = sit, n = unseat; sit = (m, ...r) => { s(m, ...r); if (m.art) m.art.ride = 1; }; unseat = m => { n(m); if (m.art) m.art.ride = 0; }; }

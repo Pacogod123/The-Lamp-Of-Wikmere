@@ -2,7 +2,7 @@
 let bagOpen = false, bagAuto = false, bagPin = false, uiDown = false, opened = null, dragI = null, noClick = false;
 const pref = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('wickmere-' + k)); localStorage.setItem('wickmere-' + k, JSON.stringify(v)); } catch { } return null; };
 const WITHBAG = { bank: ['Click to store', 'Click to put it in the bank'], shop: ['Click to sell', 'Click to sell'], market: ['Click to see its price', 'Click to see what it sells for'], trade: ['Click to offer', 'Click to offer it'], pouch: ['Click runes to put them in', 'Click to put it in the pouch'] };
-const STATIONS = ['bank', 'shop', 'market', 'plot', 'build', 'ways', 'ports']; // these close when you walk away from them
+const STATIONS = ['bank', 'shop', 'market', 'plot', 'build', 'ways', 'ports', 'songs']; // these close when you walk away from them
 const DOLL = ['amulet', 'helm', 'ring', 'weapon', 'armour', 'shield', '', 'legs', 'boots'], GHOST = { weapon: 'sword', helm: 'helm', armour: 'armour', legs: 'legs', boots: 'boots', shield: 'shield', amulet: 'amulet', ring: 'ring' };
 const nameOf = s => s.gear ? s.gear.name : ITEMS[s.id].name;
 

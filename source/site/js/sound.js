@@ -125,7 +125,7 @@ const SONGAT = { wickmere: 'Wickmere', village: 'Smaller towns', harbour: 'Saltm
 const MUS = { on: null, want: '', since: 0, fight: 0 };
 function songFor() { // which song belongs here right now
   let boss = null; for (const e of ents.here) if (e.type === 'mob' && e.d.boss && !e.dead && !e.minion && (e.state === 'fight' || e.pup) && Math.hypot(e.x - P.x, e.z - P.z) < 30 && !P.dead) boss = e; if (boss) return [TRACKS['b_' + boss.kind] ? 'b_' + boss.kind : 'b_vault', 0]; const A = G.area, was = MUS.on?.k.startsWith('b_') ? 2.4 : 0;
-  if (A === barrow) return ['barrow', was]; if (A === hollow) return ['hollow', was]; if (A === vault) return ['vault', was]; if (A === deep) return [songIn(deepAt(P.x)), was]; if (A === homeA) return ['home', 0];
+  if (A === barrow) return ['barrow', was]; if (A === hollow) return ['hollow', was]; if (A === vault) return ['vault', was]; if (A === deep) return [songIn(deepAt(P.x)), was]; if (A === homeA) return [songHome(), 0];
   for (const k in GLD) if (Math.abs(P.x - GLD[k].x) < GH && Math.abs(P.z - GLD[k].z) < GH) return ['guild', 1]; const t = TOWNS.find(t => Math.hypot(P.x - t.x, P.z - t.z) < (t.r > 20 ? 26 : 23)); if (t) return [TOWNT[t.n] || 'village', was || 3.5]; const l = landAt(P.x, P.z); return [TRACKS[l] ? l : 'vale', was || 5];
 }
 function startSong(k) {

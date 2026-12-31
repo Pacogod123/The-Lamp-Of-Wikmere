@@ -103,7 +103,7 @@ function artBody(m, o) {
   m.root.remove(m.hips); m.root.add(body); m.art = { body, bones, rig, fist, left, S, Q: bones.map(() => new THREE.Quaternion()) }; m.h0 ??= m.hips.position.y;
   const H = ARTDATA.rest[kind].Head[0], hd = rig.W[BN.Head].clone().invert(), onHead = (g, y, z = 0) => { g.quaternion.copy(hd); g.position.set(0, y, z).applyQuaternion(hd); bones[BN.Head].add(g); return g; }; rig.rotInv = hd; Object.assign(m.art, { o, skull, face: skull.geometry, sk, skinT, kind, sex, rang, cloth, hood, hair: hairs, on: [], wear: {}, helmAt: new THREE.Vector3(0, .02, .0).applyQuaternion(hd) });
   if (o.crown) m.art.hat = onHead(artCrown(), .175, -.01); else if (o.hat && !hood) m.art.hat = onHead(artHat(o.hat), .15, -.012);
-  if (o.cape) { const c = m.art.cape = new THREE.Mesh(artCape(), artCloth(o.cape)); c.castShadow = c.receiveShadow = true; body.add(c); }
+  if (o.cape) capeOn(m, o.cape);
   artDress(m); artSync(m); return m;
 }
 { const f = humanoid; humanoid = o => { const m = f(o); return o.thin || o.frog || o.bare || o.noart ? m : artBody(m, o); }; }

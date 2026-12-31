@@ -89,4 +89,4 @@ const demand = g => G.gmk[g.q || g.kind + '.' + g.tier] || 1; // falls each time
 const gearAt = (g, town) => gearValue(g) * demand(g) * (TOWNMOD[town]?.[GCAT(g)] || 1), gearSell = (g, town) => Math.max(1, Math.floor(gearAt(g, town) * .72 * (1 - fee()))), gearBuy = (g, town) => Math.ceil(gearAt(g, town) * 1.25);
 function moveDemand(g, sold) { const k = g.q || g.kind + '.' + g.tier; G.gmk[k] = clamp(demand(g) * (sold ? .93 : 1.03), .35, 1.12); }
 function tickDemand() { for (const k in G.gmk) { const m = G.gmk[k] + (1 - G.gmk[k]) * .008; if (Math.abs(m - 1) < .01) delete G.gmk[k]; else G.gmk[k] = Math.round(m * 1e4) / 1e4; } }
-const shopPrice = id => Math.ceil(ITEMS[id].cat === 'tool' ? ITEMS[id].price * 1.15 : Math.max(ITEMS[id].price * 1.15, priceAt(id, 'x') * 1.12)); // shops never undercut the market, so there is no free money
+const shopPrice = id => Math.ceil(ITEMS[id].cat === 'tool' ? ITEMS[id].price * 1.15 : Math.max(ITEMS[id].price * 1.15, priceAt(id, 'x') * 1.12) * shopCut()); // shops never undercut the market, so there is no free money
