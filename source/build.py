@@ -4,7 +4,7 @@
 # VERSION must be a whole number higher than the one in ../update/version.json. Commit and push, and every copy updates itself.
 import sys,re,json,base64,os
 v=int(sys.argv[1]); note=sys.argv[2]; addr='https://raw.githubusercontent.com/Pacogod123/The-Lamp-Of-Wikmere/main/update/'
-server=os.environ.get('SERVER','https://game.wolfpackosrs.synology.me') # where the game server lives
+server=os.environ.get('SERVER','https://realmsofwickmere.com') # where the game server lives
 minutes=float(os.environ.get('MINUTES','5')) # how long players are warned before this version goes live
 page_to=sys.argv[3] if len(sys.argv)>3 else '..'; out=page_to+'/update'
 os.makedirs(out,exist_ok=True); S='site/'

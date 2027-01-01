@@ -1,6 +1,7 @@
 // The game is online only. This file connects to the game server: signing in, saving, reconnecting and update countdowns.
 // The copy that runs inside Claude cannot reach the server, so there it uses Claude's own live room instead.
 const HOSTED = !!window.WICK?.hosted, HOME_URL = HOSTED ? location.origin : typeof SERVER === 'string' ? SERVER : '';
+const NEWHOME = 'https://realmsofwickmere.com', OLDHOME = HOSTED && /\.synology\.me$/.test(location.hostname); // the game moved house in January 2027. The old address only points the way
 const mem = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { } } };
 const ONLINE = {
   use: typeof SERVER === 'string', ws: null, on: false, id: '', name: '', owner: false, token: null, stop: '', tries: 0, peers: {}, onP: null, onC: null, making: false, asked: null, old: null, dirty: null, sentAt: 0, sn: 0, roster: null, told: '',
@@ -8,6 +9,7 @@ const ONLINE = {
     this.token = mem.get('wickmere-token'); const o = readLocal(); if (o && !mem.get('wickmere-moved')) this.old = o; $('whoL').hidden = true; this.screen();
     $('sign').onsubmit = e => { e.preventDefault(); this.submit(); }; $('sNew').onclick = () => { this.making = !this.making; this.err(''); this.screen(); $('sName').focus(); }; $('other').onclick = () => this.signOut(); $('bring').onclick = () => { const s = this.old; mem.set('wickmere-moved', '1'); this.old = null; begin(s); save(); };
     if (window.WICK?.check) { const c = WICK.check.bind(WICK); WICK.check = asked => { if (asked || !this.on) return c(asked); }; } // while connected, the server says when an update is coming
+    if (OLDHOME) { this.stop = 'moved'; const go = () => location.replace(NEWHOME); this.cover('The game has moved', 'Play at realmsofwickmere.com from now on. Sign in with the same name and password: your character is waiting there.', 'Take me there'); $('offB').onclick = go; setTimeout(go, 9000); return; }
     setInterval(() => this.flush(), 1000); if (!HOME_URL) return this.err('This copy does not know where the game server is yet.'); this.connect();
   },
   connect() {
@@ -17,7 +19,7 @@ const ONLINE = {
   },
   tell(m) { if (this.ws?.readyState === 1) { this.ws.send(JSON.stringify(m)); return true; } return false; },
   lost() { // a lost connection stops the game until it is back, so nobody plays on their own
-    const was = this.on; this.on = false; this.peers = {}; if (was) this.onC?.(false); this.screen(); if (this.stop) return this.cover('Signed out', this.stop, 'Sign in again'); if (G.started) this.cover('Connection lost', 'Trying to get you back in. Your progress is kept.'); else if (this.tries > 0) this.err(location.protocol === 'wickmere:' && !('hosted' in WICK) ? 'This Windows app is too old to play online. Install the newest one.' : "Can't reach the game server. Trying again."); const wait = Math.min(15, 1.5 * 1.6 ** this.tries++) * 1000 * (.7 + Math.random() * .6); clearTimeout(this.again); this.again = setTimeout(() => this.connect(), wait);
+    const was = this.on; this.on = false; this.peers = {}; if (was) this.onC?.(false); this.screen(); if (this.stop) return this.cover('Signed out', this.stop, 'Sign in again'); if (G.started) this.cover('Connection lost', 'Trying to get you back in. Your progress is kept.'); else if (this.tries > 0) this.err(location.protocol === 'wickmere:' && !('hosted' in WICK) ? 'This Windows app is too old to play online. Install the newest one.' : location.protocol === 'wickmere:' && this.tries > 3 ? "Can't reach the game server. If this stays, your Windows app is from before the game moved: get the new one, or play at realmsofwickmere.com in your browser." : "Can't reach the game server. Trying again."); const wait = Math.min(15, 1.5 * 1.6 ** this.tries++) * 1000 * (.7 + Math.random() * .6); clearTimeout(this.again); this.again = setTimeout(() => this.connect(), wait);
   },
   cover(h, p, b) { G.hold = !!h; $('offline').hidden = !h; if (!h) return; $('offH').textContent = h; $('offP').textContent = p; $('offB').hidden = !b; if (b) { $('offB').textContent = b; $('offB').onclick = () => location.reload(); } },
   hear(m) {
