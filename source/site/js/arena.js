@@ -1,9 +1,11 @@
 // The proving rings, turning windmill sails, and buildings that turn see-through when they hide your hero.
 // a building that stands between the camera and your hero turns see-through
 const FADE = MAT.clone(), FADEG = GLOW.clone(); for (const m of [FADE, FADEG]) Object.assign(m, { transparent: true, opacity: .2, depthWrite: false }); let roofT = 0; const _ray = new THREE.Ray(), _hit = new V3();
+const _rc = new THREE.Raycaster(), _ro = new V3(), _rd = new V3();
+function hides(o, far) { for (const y of [.35, 1.1, 1.75]) { _ro.set(P.x, P.y + y, P.z); _rd.copy(camera.position).sub(_ro); _rc.far = Math.min(far, _rd.length()); _rc.set(_ro, _rd.normalize()); if (_rc.intersectObject(o, true).length) return true; } return false; } // is it really in the way, and not only its corner?
 function seeThrough(dt) {
   roofT -= dt; if (roofT > 0) return; roofT = .08; _ray.origin.set(P.x, P.y + 1.1, P.z); _ray.direction.copy(camera.position).sub(_ray.origin); const far = _ray.direction.length(); _ray.direction.normalize();
-  for (const h of ROOFS) { let on = false; if (G.area === over && Math.abs(h.x - P.x) < 34 && Math.abs(h.z - P.z) < 34) { h.box ||= new THREE.Box3().setFromObject(h.o).expandByScalar(-.2); on = !(inHome >= 0 && HOMES[inHome].R === h) && !!_ray.intersectBox(h.box, _hit) && _hit.distanceTo(_ray.origin) < far; } if (on !== !!h.on) { h.on = on; h.o.traverse(m => { if (!m.isMesh) return; if (on) { m.userData.was = m.material; m.material = m.material === GLOW ? FADEG : FADE; } else if (m.userData.was) m.material = m.userData.was; }); } }
+  for (const h of ROOFS) { let on = false; if (G.area === over && Math.abs(h.x - P.x) < Math.max(34, far) && Math.abs(h.z - P.z) < Math.max(34, far)) { h.box ||= new THREE.Box3().setFromObject(h.o).expandByScalar(-.2); on = !(inHome >= 0 && HOMES[inHome].R === h) && !!_ray.intersectBox(h.box, _hit) && _hit.distanceTo(_ray.origin) < far; if (on) { if (hides(h.o, far)) h.hid = G.time; on = G.time - (h.hid ?? -9) < .5 && G.time >= h.hid; } } if (on !== !!h.on) { h.on = on; h.o.traverse(m => { if (!m.isMesh) return; if (on) { m.userData.was = m.material; m.material = m.material === GLOW ? FADEG : FADE; } else if (m.userData.was) m.material = m.userData.was; }); } }
 }
 function playTick(dt) { seeThrough(dt); insideTick(dt); ringTick(dt); for (const s of SPINS) s.rotation.z += dt * .5; }
 

@@ -234,7 +234,7 @@ function scatter(parts, spots, opt = {}) { // same model many times, split into 
   for (const k in by) { const m = instanced(g, by[k].map(i => spots[i]), over, false, opt.wind ? BLADE : opt.leaf ? LEAF : null); m.computeBoundingSphere(); if (opt.flat) m.castShadow = false; m.frustumCulled = !opt.nodes; const c = m.boundingSphere.center; chunks.push({ m, x: c.x, z: c.z, r: m.boundingSphere.radius, far: opt.far || 999 }); by[k].forEach((i, n) => { out[i] = [m, n]; }); }
   return out;
 }
-function cullChunks(x, z, far) { if (G.area !== over) return; for (const c of chunks) c.m.visible = Math.hypot(c.x - x, c.z - z) - c.r < Math.min(far, c.far < 100 ? c.far * GFXQ[GFX.now][3] : c.far); }
+function cullChunks(x, z, far) { if (G.area !== over) return; for (const c of chunks) c.m.visible = Math.hypot(c.x - x, c.z - z) - c.r < Math.min(far, c.far < 100 ? c.far * GFXQ[GFX.now][3] * Math.sqrt(SEE.k) + SEE.z * .7 : c.far); }
 function put(area, obj, x, z, ry = 0, r = 0, s = 1) { obj.position.set(x, area.y(x, z), z); obj.rotation.y = ry; if (s !== 1) obj.scale.setScalar(s); area.root.add(obj); if (r) { if (!area.settled) area.room(x, z, r); area.shape(obj, x, z); } return obj; }
 // ---------- finding a good place for a house: off the road, clear of its neighbours, with its door free ----------
 const FIELDS = [[-30, 34, -14, 45], [-152, 120, -122, 140]], BIGP = [], PADS = [];

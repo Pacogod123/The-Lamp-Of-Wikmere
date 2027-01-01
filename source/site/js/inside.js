@@ -108,7 +108,7 @@ function openHouse(H) {
 }
 const HOMEVIEW = []; let homeT = 0;
 function insideTick(dt) {
-  if (G.area !== over) { if (inHome >= 0) inHome = -1; return; } const c = homeAt[over.cell(P.x, P.z)]; let now = -1; if (c !== undefined) { const H = HOMES[c], [u, v] = toLocal(H, P.x, P.z); if (Math.abs(u) < H.w / 2 && Math.abs(v) < H.d / 2 - .1) now = c; }
+  if (G.area !== over) { if (inHome >= 0) inHome = -1; return; } const c = P.roof ? undefined : homeAt[over.cell(P.x, P.z)]; let now = -1; if (c !== undefined) { const H = HOMES[c], [u, v] = toLocal(H, P.x, P.z); if (Math.abs(u) < H.w / 2 && Math.abs(v) < H.d / 2 - .1) now = c; }
   if (now !== inHome) { if (now >= 0) { if (P.ride) { rideOff(); log('You leave your mount outside.'); } if (!HOMES[now].seen) { HOMES[now].seen = 1; } } sfx('door'); inHome = now; homeT = 0; }
   if ((homeT -= dt) <= 0) { homeT = .2; for (const H of HOMES) { const [u, v] = toLocal(H, P.x, P.z), far = Math.hypot(u, v), on = inHome === H.id || !H.R.on && v > H.d / 2 - .5 && Math.hypot(u, v - H.d / 2) < 9; if (on && !H.shown) { const V = H.view || openHouse(H); H.shown = true; H.o.visible = false; V.g.visible = true; HOMEVIEW.push(H); } else if (!on && H.shown && (far > 12 || H.R.on || v < H.d / 2 - .8)) { H.shown = false; H.o.visible = true; H.view.g.visible = false; HOMEVIEW.splice(HOMEVIEW.indexOf(H), 1); if (far > 60) dropView(H); } } const L = HOMES.filter(H => H.view && !H.shown); if (L.length > 14) L.sort((a, b) => Math.hypot(b.x - P.x, b.z - P.z) - Math.hypot(a.x - P.x, a.z - P.z)).slice(0, L.length - 14).forEach(dropView); }
   for (const H of HOMEVIEW) {
