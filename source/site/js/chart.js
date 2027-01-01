@@ -9,7 +9,7 @@ const mapLook = (x, z, k) => { [MAPV.x, MAPV.z] = chartOf(x, z); if (k) MAPV.k =
 
 // ---------- painting ----------
 const ROOFC = { timber: 0, thatch: '#dcb457', barn: '#b8402e', mill: '#dcb457', log: '#eef4fa', log0: '#7f9a50', hall: '#e4ecf4', pueblo: '#d08058', blossom: '#e088a4', gothic: '#4a4164', elven: '#5fa86c', crystal: '#5f80cc', beach: '#d8b460', shroom: '#a85ac0', stepped: '#b5583f', white: '#4a94dc', stone: '#6a7484', fort: '#4f424a', burrow: '#74a84c', fair: '#e05a48', tent: '#e4c890', adobe: '#dfc088' };
-const roofOf = (h, i) => { const K = ROOFS[i]?.o.userData.house, s = typeof tlStyle === 'function' ? tlStyle(h[0], h[1], i) : 'timber'; return K?.chapel ? '#7f90b4' : ROOFC[s] || K?.roof || '#a8503c'; };
+const roofOf = (h, i) => { const K = ROOFS[i]?.o.userData.house, s = typeof tlStyle === 'function' ? tlStyle(h[0], h[1], i) : 'timber'; return GRAND[K?.role] ? GRAND[K.role].roof : K?.chapel ? '#7f90b4' : ROOFC[s] || K?.roof || '#a8503c'; };
 function chartLand() { // ground and water, two dots for every step
   if (CHART.land) return CHART.land; const s = 2, W = MW * s, H = 2 * R * s, src = document.createElement('canvas'), c = document.createElement('canvas'); src.width = MW; src.height = 2 * R; src.getContext('2d').putImageData(new ImageData(mapPix, MW, 2 * R), 0, 0); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = true; x.drawImage(src, 0, 0, W, H);
   const im = x.getImageData(0, 0, W, H), d = im.data, hgt = new Float32Array(W * H), dist = new Uint8Array(W * H).fill(255);

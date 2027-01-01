@@ -352,9 +352,11 @@ function heroGoal(n, steps, early) { // early: between two ticks, only walking a
 // making things at an anvil, campfire, bench and so on: one every few ticks, until you run out or walk away
 const MAKEPOSE = { anvil: ['forge', 'hammer'], fire: ['cook', 'ladle'], cauldron: ['cook', 'ladle'], bench: ['craft', 'knife'], loom: ['weave'], altar: ['pray'] };
 const MAKETICKS = { anvil: 4, fire: 3, cauldron: 3, bench: 3, loom: 3, altar: 3 };
-function startMake(i, all) { P.goal = null; P.path = []; P.make = { i, st: station, left: all ? 500 : 1, wait: 0, n: 0 }; }
+const craftNear = () => !craftFrom || G.area === craftFrom.a && Math.hypot(P.x - craftFrom.x, P.z - craftFrom.z) < 3.2; // still next to what you opened?
+function craftStop(why) { P.make = null; if (openPanel === 'craft') show(null); if (why) log(why, '#ffb08f'); }
+function startMake(i, all) { if (!craftNear()) return craftStop('You have walked too far away.'); if (station === 'altar' && !altarHas(RECIPES.altar.list[i].item)) return; P.goal = null; P.path = []; P.make = { i, st: station, left: all ? 500 : 1, wait: 0, n: 0 }; }
 function makeTick() {
-  const m = P.make; if (openPanel !== 'craft') station = m.st; if (m.wait > 0 && --m.wait === 0) { const st = station; station = m.st; const ok = make(m.i); station = st; m.left--; m.n++; if (!ok || m.left <= 0) { P.make = null; return; } }
+  const m = P.make; if (!craftNear()) return craftStop(); if (openPanel !== 'craft') station = m.st; if (m.wait > 0 && --m.wait === 0) { const st = station; station = m.st; const ok = make(m.i); station = st; m.left--; m.n++; if (!ok || m.left <= 0) { P.make = null; return; } }
   if (m.wait === 0) { const x = RECIPES[m.st].list[m.i]; if (L(x.skill) < x.lvl || !Object.entries(x.need).every(([k, q]) => haveH(k) >= q)) { if (m.n) log('You have run out of materials.'); P.make = null; return; } m.wait = makeTime(m.st, x); const [how, tl] = MAKEPOSE[m.st] || ['craft']; if (!tl) handsFree(); else if (P.tool !== tl) dressHero(tl); P.job = { act: how, t: 0, dur: m.wait * TICK, loops: 2, at: 2, fn() { } }; }
 }
 function updateHero(dt) { // every frame: timers, health, and the picture
@@ -420,7 +422,7 @@ function pickpocket(e) {
 function robStall(e) { const s = STEALS[e.stall], l = L('thief'); if (l < s.lvl) return log(`You need Thieving level ${s.lvl} for that stall.`, '#ffb08f'); if (e.empty > G.time) return log('The owner is watching. Try again soon.'); handsFree(); P.job = { act: 'grab', t: 0, dur: 2 * TICK, at: .5, fn: () => { e.empty = G.time + s.wait; if (lucky('thief', clamp(.7 + (l - s.lvl) * .01, .5, .95))) { gain(pick(s.loot), 1); addSkill('thief', s.xp); tally('steal'); petRoll('thief', 2500); } else { log('"Guards!" You get a whack with a broom.', '#ffb08f'); hurtHero(8 + s.lvl * .5, { name: 'A stall owner' }); } } }; }
 const fires = [];
 function lightFire(id) { const [l, xp] = ITEMS[id].fire; if (G.area !== over) return log('It is too damp to light a fire here.'); if (L('fire') < l) return log(`You need Firemaking level ${l} to burn that.`, '#ffb08f'); if (P.job || P.vault || P.roof) return; const [x, z] = over.nearestFree(P.x + Math.sin(P.rot) * 1.4, P.z + Math.cos(P.rot) * 1.4) || []; if (x === undefined || fires.some(f => Math.hypot(f.x - x, f.z - z) < 1)) return log('There is already a fire here. Step away a little.'); P.goal = null; P.path = [];
-  handsFree(); P.lit = [x, z]; P.job = { act: 'light', t: 0, dur: 3 * TICK, loops: 3, at: .95, beat: () => { sfx('pick'); burst(x, over.y(x, z) + .25, z, '#ffb45a', 5, 1.6); }, fn: () => { P.lit = null; if (!take(id, 1)) return; sfx('fire'); addSkill('fire', xp); logRoll('fire', 220); const o = put(over, PROPS.campfire(), x, z, rr(0, 6)), e = addThing('Campfire', 'Cook at', over, x, z, .7, 1, () => openCraft('fire')), lamp = [x, 1.2, z, '#ff9a4a', 16]; over.lamps.push(lamp); fires.push({ o, e, lamp, x, z, t: 50 + l * 2 }); actT = 0; } }; }
+  handsFree(); P.lit = [x, z]; P.job = { act: 'light', t: 0, dur: 3 * TICK, loops: 3, at: .95, beat: () => { sfx('pick'); burst(x, over.y(x, z) + .25, z, '#ffb45a', 5, 1.6); }, fn: () => { P.lit = null; if (!take(id, 1)) return; sfx('fire'); addSkill('fire', xp); logRoll('fire', 220); const o = put(over, PROPS.campfire(), x, z, rr(0, 6)), e = addThing('Campfire', 'Cook at', over, x, z, .7, 1, () => openCraft('fire', e)), lamp = [x, 1.2, z, '#ff9a4a', 16]; over.lamps.push(lamp); fires.push({ o, e, lamp, x, z, t: 50 + l * 2 }); actT = 0; } }; }
 function readMap() { if (G.treasure) return log(`You already have a map open. Dig in ${regionAt(G.treasure.x, G.treasure.z)}.`); let x, z, i = 0; const w = 60 + L('explore') * 4; do { x = rr(-260, 190); z = rr(-260, 260); i++; } while (i < 400 && (!over.free(x, z) || inDoors(x, z) || inWalls(x, z) || Math.hypot(x, z - 20) > w || Math.hypot(x - P.x, z - P.z) < 30 || over.y(x, z) > 7)); if (!take('map', 1)) return; G.treasure = { x, z, v: L('explore') }; placeTreasure(); log(`The map points to a spot in ${regionAt(x, z)}. It's marked on your map.`, '#ffe08a'); sfx('quest'); changed(); }
 let xMark = null;
 const inWalls = (x, z) => Object.keys(GLD).find(k => Math.abs(x - GLD[k].x) < GH + 1.5 && Math.abs(z - GLD[k].z) < GH + 1.5);
@@ -431,7 +433,7 @@ function usePlot(e) { const p = G.plots[e.i]; if (!p) return openPlot(e); const 
 function plant(e, seed) { if (L('farm') < SEEDS[seed].lvl || !take(seed, 1)) return; G.plots[e.i] = newPlot(seed); addSkill('farm', SEEDS[seed].xp * .2); sfx('dig'); save(); if (!P.job) { handsFree(); P.job = { act: 'sow', t: 0, dur: 2 * TICK, at: 2, fn() { } }; } }
 function tryBuild() { const h = HOUSE[G.house]; if (!h || L('build') < h.lvl || !haveAll(h.need, 0)) return; payAll(h.need, 0); if (G.area === homeA) setTimeout(homeDraw, 0); G.house++; addSkill('build', h.xp); sfx('forge'); showHouse(); burst(-24, 2, -14, '#ffe08a', 40, 7); banner(h.n, 'Your house is growing'); save(); }
 function updateWorld(dt) { // slow checks: fires burning out, places discovered, crops growing
-  for (let i = fires.length - 1; i >= 0; i--) { const f = fires[i]; f.t -= dt; if (f.t < 0) { over.root.remove(f.o); over.ents.splice(over.ents.indexOf(f.e), 1); over.lamps.splice(over.lamps.indexOf(f.lamp), 1); fires.splice(i, 1); actT = 0; } }
+  for (let i = fires.length - 1; i >= 0; i--) { const f = fires[i]; f.t -= dt; if (f.t < 0) { if (craftFrom?.fire === f.e && (openPanel === 'craft' && station === 'fire' || P.make?.st === 'fire')) { craftStop('The campfire has burnt out.'); craftFrom = null; } over.root.remove(f.o); over.ents.splice(over.ents.indexOf(f.e), 1); over.lamps.splice(over.lamps.indexOf(f.lamp), 1); fires.splice(i, 1); actT = 0; } }
   P.lookT = (P.lookT || 0) - dt; if (P.lookT > 0) return; P.lookT = .5; if (G.area !== over || !G.started) return;
   for (const [n, x, z, xp] of PLACES) if (!G.found[n] && Math.hypot(P.x - x, P.z - z) < 13) { G.found[n] = 1; if (n !== 'Wickmere') banner(n, 'New place discovered'); addSkill('explore', xp); }
   const r = regionAt(P.x, P.z); if (r !== P.region) { if (P.region) log(`You are entering ${/^(Sunscar|Salt|Gold|Mire)/.test(r) ? 'the ' : ''}${r.replace(/^The/, 'the')}.`, '#cdbcc9'); P.region = r; } plotObjs.forEach((o, i) => { const p = G.plots[i], k = p ? p.seed + (isSick(i) ? 'x' : '') + (ripe(i) >= 1 ? 3 : 1 + Math.floor(ripe(i) * 2)) : ''; if (o.k !== k) { o.k = k; o.g.clear(); if (p) o.g.add(cropMesh(p.seed, ripe(i), isSick(i))); } }); herbBeds();
@@ -508,11 +510,11 @@ function pickEntity() {
 function pickGround() { const o = ray.ray.origin, d = ray.ray.direction; if (G.area !== over) { if (d.y >= 0) return null; const t = -o.y / d.y; return [o.x + d.x * t, o.z + d.z * t, 0]; } let p = 0; for (let t = 2; t < 320 && (d.y < 0 || t < 40); t += Math.max(.5, t * .006)) { const x = o.x + d.x * t, z = o.z + d.z * t; if (o.y + d.y * t < over.y(x, z)) { let a = p, b = t; for (let i = 0; i < 8; i++) { const m = (a + b) / 2; o.y + d.y * m < groundY(o.x + d.x * m, o.z + d.z * m) ? b = m : a = m; } return [o.x + d.x * b, o.z + d.z * b, o.y + d.y * b]; } p = t; } return null; }
 let hovered = null;
 function clickWorld() {
-  if (G.paused || P.dead || P.vault && !P.roof) return; aim(); const e = pickEntity(); if (P.vault) { if (e?.course !== undefined) roofGo(e); return; } if (e) return aimAt(e); walkTo();
+  if (G.paused || P.dead || P.vault && !P.roof) return; aim(); const e = pickEntity(); if (P.roof) return roofClick(e); if (e) return aimAt(e); walkTo();
 }
 function aimAt(e, verb) {
+  if (P.roof) return roofClick(e);
   if (e.tap && !verb && e.tap(e) !== false) return; // things in the guild halls that react at once
-  if (P.roof) return roofClick();
   { if (P.goal?.e !== e || verb) { P.goal = { e, verb }; P.make = null; P.path = []; if (P.job?.act !== 'attack' && P.job?.act !== 'spin') P.job = null; stepNow(); } clickMark(e); }
 }
 function walkTo() {

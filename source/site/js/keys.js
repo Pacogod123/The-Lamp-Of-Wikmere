@@ -2,12 +2,12 @@
 // An action is named after the key it had from the start (KeyW, Digit4). The rest of the game only knows those names: kbOf turns a real key into one.
 const KBACTS = [ // [action, what it does, the keys it starts with]
   ['Walking', [['KeyW', 'Walk forward', 'KeyW'], ['KeyS', 'Walk back', 'KeyS'], ['KeyA', 'Walk left', 'KeyA'], ['KeyD', 'Walk right', 'KeyD'], ['KeyR', 'Run or walk', 'KeyR'], ['KeyH', 'Get on or off your mount', 'KeyH']]],
-  ['Camera', [['KeyQ', 'Turn one way', 'KeyQ', 'ArrowLeft'], ['KeyE', 'Turn the other way', 'KeyE', 'ArrowRight'], ['ArrowUp', 'Look from higher up', 'ArrowUp'], ['ArrowDown', 'Look from lower down', 'ArrowDown']]],
+  ['Camera', [['KeyQ', 'Turn one way', 'KeyQ', 'ArrowLeft'], ['KeyE', 'Turn the other way', 'KeyE', 'ArrowRight'], ['ArrowUp', 'Look from higher up', 'ArrowUp'], ['ArrowDown', 'Look from lower down', 'ArrowDown'], ['KeyX', 'Roofs on or off', 'KeyX']]],
   ['Fighting', [['Digit1', 'Special attack', 'Digit1', 'Numpad1'], ['Digit2', 'Next fighting style', 'Digit2', 'Numpad2'], ['Digit3', 'Fight back by yourself, on or off', 'Digit3', 'Numpad3'], ['Digit4', 'Eat or drink', 'Digit4', 'Numpad4'], ['Digit5', 'Quick prayers, on or off', 'Digit5', 'Numpad5']]],
   ['Other', [['KeyF', 'Pick up everything nearby', 'KeyF'], ['Enter', 'Chat', 'Enter', 'NumpadEnter']]],
-  ['Windows', [['KeyI', 'Bag', 'KeyI', 'F1'], ['KeyC', 'Combat', 'KeyC', 'F2'], ['KeyZ', 'Magic', 'KeyZ', 'F3'], ['KeyP', 'Prayer', 'KeyP', 'F4'], ['KeyK', 'Skills', 'KeyK', 'F5'], ['KeyJ', 'Quests', 'KeyJ', 'F6'], ['KeyT', 'Tasks', 'KeyT', 'F7'], ['KeyU', 'Boss tasks', 'KeyU'], ['KeyL', 'Collection log', 'KeyL', 'F8'], ['KeyY', 'Pets and mounts', 'KeyY', 'F9'], ['KeyV', 'Market', 'KeyV', 'F10'], ['KeyN', 'Friends', 'KeyN'], ['KeyO', 'Players', 'KeyO'], ['KeyM', 'Map', 'KeyM', 'F12'], ['KeyG', 'Wiki', 'KeyG'], ['MenuKey', 'Menu (Esc always works too)']]],
+  ['Windows', [['KeyI', 'Bag', 'KeyI', 'F1'], ['KeyC', 'Combat', 'KeyC', 'F2'], ['KeyZ', 'Magic', 'KeyZ', 'F3'], ['KeyP', 'Prayer', 'KeyP', 'F4'], ['KeyK', 'Skills', 'KeyK', 'F5'], ['KeyJ', 'Quests', 'KeyJ', 'F6'], ['KeyT', 'Tasks', 'KeyT', 'F7'], ['KeyU', 'Boss tasks', 'KeyU'], ['KeyL', 'Collection log', 'KeyL', 'F8'], ['KeyY', 'Pets and mounts', 'KeyY', 'F9'], ['KeyV', 'Market', 'KeyV', 'F10'], ['KeyN', 'Friends', 'KeyN'], ['KeyO', 'Players', 'KeyO'], ['Comma', 'High scores', 'Comma'], ['KeyM', 'Map', 'KeyM', 'F12'], ['KeyG', 'Wiki', 'KeyG'], ['MenuKey', 'Menu (Esc always works too)']]],
 ];
-const KBMENU = { KeyI: 'bag', KeyC: 'combat', KeyZ: 'magic', KeyP: 'prayer', KeyK: 'skills', KeyJ: 'journal', KeyT: 'tasks', KeyU: 'btasks', KeyL: 'log', KeyY: 'pets', KeyV: 'market', KeyN: 'friends', KeyO: 'players', KeyM: 'map', KeyG: 'wiki', MenuKey: 'menu' };
+const KBMENU = { KeyI: 'bag', KeyC: 'combat', KeyZ: 'magic', KeyP: 'prayer', KeyK: 'skills', KeyJ: 'journal', KeyT: 'tasks', KeyU: 'btasks', KeyL: 'log', KeyY: 'pets', KeyV: 'market', KeyN: 'friends', KeyO: 'players', Comma: 'scores', KeyM: 'map', KeyG: 'wiki', MenuKey: 'menu' };
 const KBNO = /^(Escape|F11|PrintScreen|ContextMenu|CapsLock|NumLock|ScrollLock|Pause|(Control|Alt|Meta|OS|Shift)(Left|Right)|Fn|Power|Sleep|WakeUp|Audio.*|Media.*|Browser.*|Launch.*)$/, KBCODE = /^[A-Za-z0-9]{1,20}$/;
 const KB = { map: {}, of: {}, base: {}, name: {}, wait: null, same: true };
 for (const [, l] of KBACTS) for (const [id, n, a, b] of l) { KB.base[id] = [a || null, b || null]; KB.name[id] = n; }
@@ -40,8 +40,8 @@ function keyText(t) {
 // ---------- pressing ----------
 function kbDo(id, e) { // one press of a key that does something
   keys[id] = true; if (/^Digit[1-5]$/.test(id)) { const n = +id[5]; return act(() => skill(n), n > 3); } const m = KBMENU[id];
-  if (m === 'market') return openPanel === 'market' ? show(null) : openMarket(); if (m) { if (m === 'skills') guide = ''; if (m === 'journal') questId = ''; if (m === 'pets') stable = false; document.querySelector(`#bar [data-open=${m}]`)?.classList.remove('new'); return show(m); }
-  if (id === 'KeyR') toggleRun(); else if (id === 'KeyH') act(() => ride()); else if (id === 'KeyF') takeAll(); else if (id === 'Enter') $('chat').focus();
+  if (m === 'market') return openPanel === 'market' ? show(null) : openMarket(); if (m === 'scores') return openPanel === 'scores' ? show(null) : scoOpen(); if (m) { if (m === 'skills') guide = ''; if (m === 'journal') questId = ''; if (m === 'pets') stable = false; document.querySelector(`#bar [data-open=${m}]`)?.classList.remove('new'); return show(m); }
+  if (id === 'KeyR') toggleRun(); else if (id === 'KeyH') act(() => ride()); else if (id === 'KeyF') takeAll(); else if (id === 'KeyX') lidFlip(); else if (id === 'Enter') $('chat').focus();
 }
 function kbPress(e) { // comes before everything else: picking a new key, and the F keys, which also work while you type
   if (!G.started || G.hold || e.ctrlKey || e.altKey || e.metaKey) return;
