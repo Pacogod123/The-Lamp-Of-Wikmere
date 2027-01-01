@@ -68,7 +68,7 @@ function splat(o, n, cls) {
 function splatTick(dt) {
   for (const s of SPLATS) { if (!(s.t > 0)) continue; s.t -= dt; const o = s.o, [a, b] = [[0, 0], [30, -10], [-30, -10], [16, -32], [-16, -32], [0, 28]][s.k], p = s.t > 0 && toScreen(o.x, (o.y || 0) + (o.lift || 0) + Math.min(o.h || 1.8, 5) * .55, o.z); s.e.style.display = p ? '' : 'none'; if (p) { s.e.style.transform = `translate(${p[0] + a}px,${p[1] + b}px) translate(-50%,-50%)`; s.e.style.opacity = clamp(s.t * 4, 0, 1); } }
   const b = $('mybar'); if (b) { const on = G.started && !P.dead && (nearFight || P.hurtT < 6) && P.hurtT < 12, p = on && toScreen(P.x, P.y + P.h + .55, P.z); b.hidden = !p; if (p) { b.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; b.firstChild.style.width = G.hp / stats().max * 100 + '%'; } }
-  const sb = $('spB'); if (sb) { const s = specNow(), v = Math.floor(G.cs.sp), t = P.spec ? `${s.n} ready!` : `Special ${v}%`; if (sb.sig !== t + v) { sb.sig = t + v; $('spT').textContent = t; $('spe').style.width = v + '%'; sb.classList.toggle('lit', !!P.spec); sb.classList.toggle('low2', v < s.c); sb.title = `${s.n} (1): ${s.d}. Uses ${s.c}%`; } }
+  const sb = $('spB'); if (sb) { const s = specNow(), v = Math.floor(G.cs.sp), t = P.spec ? `${s.n} ready!` : `Special ${v}%`; if (sb.sig !== t + v) { sb.sig = t + v; $('spT').textContent = t; $('spe').style.width = v + '%'; sb.classList.toggle('lit', !!P.spec); sb.classList.toggle('low2', v < s.c); sb.title = `${s.n}${kbFirst('Digit1') ? ` (${kbName('Digit1')})` : ''}: ${s.d}. Uses ${s.c}%`; } }
 }
 
 // ---------- the Combat window ----------
