@@ -71,7 +71,7 @@ function bagClick(i, e) { // what a click on something in your bag does depends 
   else if (openPanel === 'trade') { if (bound(s)) return note('You cannot trade that.'); NET.change(t => { if (t.items.length >= 8) return note('Eight items at a time.'); if (s.gear) { if (!t.items.some(q => q.gear === s.gear)) t.items.push({ gear: s.gear }); } else { const q = t.items.find(q => q.id === s.id), left = count(s.id) - (q?.n || 0), n = e.shiftKey ? 1 : Math.min(left, s.n); if (left > 0) q ? q.n += n : t.items.push({ id: s.id, n }); } }); }
   else if (openPanel === 'shop') sellHere(s, 1);
   else if (openPanel === 'market') { if (bound(s) || (s.id && !TRADE.includes(s.id))) return log(potOf(s.id) ? 'The market only takes full bottles. Decant your open ones first.' : "The market doesn't trade that."); Object.assign(mk, { tab: 'mine', w: null, r: 0, p: 0, say: '', side: 'sell', g: s.gear ? s.gear.uid : null, id: s.gear ? null : s.id, n: s.gear ? 1 : count(s.id) }); PANELS.market.draw(); }
-  else act(() => { const k = G.bag.indexOf(s); if (k >= 0) e.shiftKey ? dropSlot(k) : useSlot(k); });
+  else act(() => { const k = G.bag.indexOf(s); if (k >= 0) e.shiftKey ? dropSlot(k) : useSlot(k); }, !!(s.id && ITEMS[s.id].heal && !e.shiftKey));
 }
 function sellHere(s, n) { if (bound(s)) return note("You can't sell that."); const i = G.bag.indexOf(s); if (i < 0) return; const v = sellPrice(s); if (s.gear) { G.bag.splice(i, 1); n = 1; } else { n = Math.min(n, count(s.id)); take(s.id, n); } G.coins += v * n; sfx('coin'); note(`Sold ${n > 1 ? n + ' ' : ''}${nameOf(s)} for ${(v * n).toLocaleString()} coins.`); changed(); }
 
@@ -90,5 +90,5 @@ function bagStart() {
   $('bagX').onclick = () => showBag(false); $('bagPin').onclick = e => { bagPin = !bagPin; bagAuto = bagAuto && !bagPin; pref('pin', bagPin); drawBag(); e.currentTarget.blur(); };
   const g = $('chgrip'); let from = null; g.onpointerdown = e => { from = [e.clientX, e.clientY, $('chatbox').offsetWidth, logBox.offsetHeight]; g.setPointerCapture(e.pointerId); e.preventDefault(); }; g.onpointermove = e => { if (from) chatSize(from[2] + e.clientX - from[0], from[3] + from[1] - e.clientY); }; g.onpointerup = g.onpointercancel = e => { if (from) chatSize($('chatbox').offsetWidth, logBox.offsetHeight, true); from = null; }; g.ondblclick = () => chatSize(340, 150, true);
   g.onkeydown = e => { const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, 20], ArrowDown: [0, -20] }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); chatSize($('chatbox').offsetWidth + d[0], logBox.offsetHeight + d[1], true); } };
-  $('hpB').onclick = e => { act(() => skill(4)); e.currentTarget.blur(); }; $('faB').onclick = e => { act(() => skill(5)); e.currentTarget.blur(); };
+  $('hpB').onclick = e => { act(() => skill(4), true); e.currentTarget.blur(); }; $('faB').onclick = e => { act(() => skill(5), true); e.currentTarget.blur(); }; $('faB').oncontextmenu = e => { e.preventDefault(); if (G.started) quickSetup(); };
 }

@@ -252,9 +252,18 @@ const guardMult = (how, from) => { if (!how || !praying(GUARDS[how])) return 1; 
 function setPray(id) { // switch a prayer on or off; a new one replaces another from the same group
   const p = PRAY[id]; if (praying(id)) { G.pray = G.pray.filter(x => x !== id); sfx('unpray'); return changed(); }
   if (p.q && !won(p.q)) return log(`You learn ${p.n} from the quest "${qname(p.q)}".`, '#ffb08f'); if (L('devo') < p.lvl) return log(`${p.n} needs Prayer level ${p.lvl}. Bury bones to train it.`, '#ffb08f'); if (P.dead) return; if (G.faith < 1) return log('You are out of prayer points. Pray at a shrine, bury bones or drink a prayer potion.', '#ffb08f');
-  G.pray = G.pray.filter(x => PRAY[x].grp !== p.grp).concat(id); G.quick = [...G.pray]; sfx('pray'); burst(P.x, P.y + 2.2, P.z, p.c, 12, 2); changed();
+  G.pray = G.pray.filter(x => PRAY[x].grp !== p.grp).concat(id); sfx('pray'); burst(P.x, P.y + 2.2, P.z, p.c, 12, 2); changed();
 }
-function quickPray() { if (G.pray.length) { G.pray = []; sfx('unpray'); return changed(); } const q = G.quick.filter(id => L('devo') >= PRAY[id].lvl); if (!q.length) { show('prayer'); return log('Pick a prayer first. After that, 5 switches the same ones on and off.'); } if (G.faith < 1) return log('You are out of prayer points. Pray at a shrine, bury bones or drink a prayer potion.', '#ffb08f'); G.pray = q; sfx('pray'); changed(); }
+// Quick prayers: the player picks a set in the Prayer window (G.quick, saved); the prayer bar or key 5 switches that set on and off.
+let prayPick = false; // true while the Prayer window is used for picking them
+const prayKnown = id => !!PRAY[id] && L('devo') >= PRAY[id].lvl && (!PRAY[id].q || won(PRAY[id].q)), quickOnes = () => G.quick.filter(prayKnown);
+function pickQuick(id) { if (G.quick.includes(id)) G.quick = G.quick.filter(x => x !== id); else { const p = PRAY[id]; if (p.q && !won(p.q)) return log(`You learn ${p.n} from the quest "${qname(p.q)}".`, '#ffb08f'); if (L('devo') < p.lvl) return log(`${p.n} needs Prayer level ${p.lvl}. Bury bones to train it.`, '#ffb08f'); G.quick = G.quick.filter(x => PRAY[x] && PRAY[x].grp !== p.grp).concat(id); } sfx('pray'); changed(); save(); }
+function quickSetup() { const open = openPanel === 'prayer'; prayPick = true; if (open) changed(); else show('prayer'); }
+function quickPray() {
+  const q = quickOnes(); if (G.pray.length && q.every(praying)) { G.pray = []; sfx('unpray'); return changed(); }
+  if (!q.length) { quickSetup(); return log('Pick your quick prayers. After that, one click on the prayer bar switches them on and off.', '#ffe08a'); }
+  if (G.faith < 1) return log('You are out of prayer points. Pray at a shrine, bury bones or drink a prayer potion.', '#ffb08f'); G.pray = q; sfx('pray'); burst(P.x, P.y + 2.2, P.z, PRAY[q[0]].c, 12, 2); changed();
+}
 function skill(n) {
   if (P.dead || G.paused || !G.started || P.vault) return; if (n === 4) return quickPotion(); if (n === 5) return quickPray();
   if (n === 1) { if (G.cd[1] > 0) return; G.cd[1] = .3; return armSpec(); }
@@ -267,9 +276,9 @@ const keys = {}; const keysMove = () => keys.KeyW || keys.KeyA || keys.KeyS || k
 const nearCosy = () => G.area === over && (fires.some(f => Math.hypot(f.x - P.x, f.z - P.z) < 4) || ents.here.some(e => e.name === 'Campfire' && Math.hypot(e.x - P.x, e.z - P.z) < 4));
 function toggleRun() { if (!G.run && G.energy < 1) return log('Catch your breath first.'); G.run = !G.run; sfx('step'); changed(); }
 // ---------- the 0.6 second tick ----------
-// Everything that matters happens on a tick: moving, attacking, gathering, making, eating and praying. In between, the picture glides.
+// Attacks, gathering, making and monsters go by ticks. What you click starts at once: you set off or turn in the middle of a tick (stepNow), for only as much ground as is left of it, so nobody gets faster.
 const TICK = .6, queue = [];
-const act = fn => { if (!G.started || G.paused) return fn(); if (queue.length < 28) queue.push(fn); }; // what you click waits for the next tick
+const act = (fn, now) => { if (!G.started || G.paused) return fn(); if (P.dead || P.vault) return; if (now || P.job?.act !== 'attack' && !queue.length) return fn(); if (queue.length < 28) queue.push(fn); }; // what you click happens at once. In the middle of a swing it waits for the next tick, so gear cannot be swapped before the blow lands; food and prayers never wait (now)
 const endOf = e => e.steps ? e.steps[e.steps.length - 1] : [e.x, e.z];
 const arrive = e => { if (e.steps) { [e.x, e.z] = endOf(e); e.steps = null; } };
 function runTicks(dt) { G.tk = (G.tk || 0) + dt; while (G.tk >= TICK - 1e-4) { G.tk = Math.max(0, G.tk - TICK); gameTick(); } }
@@ -281,7 +290,7 @@ function glide(e, dt, turn = 14) { // the picture between two ticks
   if (!e.steps) return false; if (e.steps.far) return glideOn(e, dt, turn); const n = e.steps.length - 1, q = clamp((G.tk || 0) / TICK, 0, 1) * n, i = Math.min(n - 1, Math.floor(q)), a = e.steps[i], b = e.steps[i + 1]; e.x = lerp(a[0], b[0], q - i); e.z = lerp(a[1], b[1], q - i); face(e, e.x + b[0] - a[0], e.z + b[1] - a[1], dt, turn); return true;
 }
 function glideOn(e, dt, turn) { // your hero runs along a straight line at an even speed, not from tile to tile
-  const s = e.steps; let go = clamp((G.tk || 0) / TICK, 0, 1) * s.far; for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (go <= d) { const q = d ? go / d : 1; e.x = lerp(a[0], b[0], q); e.z = lerp(a[1], b[1], q); const n = d - go < .35 && s[i + 1] || b; face(e, e.x + n[0] - (n === b ? a[0] : b[0]), e.z + n[1] - (n === b ? a[1] : b[1]), dt, turn); return true; } go -= d; }
+  const s = e.steps, q0 = s.from || 0; let go = clamp(((G.tk || 0) / TICK - q0) / (1 - q0), 0, 1) * s.far; for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (go <= d) { const q = d ? go / d : 1; e.x = lerp(a[0], b[0], q); e.z = lerp(a[1], b[1], q); const n = d - go < .35 && s[i + 1] || b; face(e, e.x + n[0] - (n === b ? a[0] : b[0]), e.z + n[1] - (n === b ? a[1] : b[1]), dt, turn); return true; } go -= d; }
   [e.x, e.z] = s[s.length - 1]; return false;
 }
 function stride(steps, way, far, stop) { // go this far along the way; stop(x, z) says when you are close enough
@@ -303,18 +312,26 @@ function nextTile(o, x, z) { // the next single tile on a path
     if (far <= 1.05) return o.path.shift(); const r = G.area.path(x, z, p[0], p[1], 220000, true); o.path.shift(); if (r.length) { o.path.unshift(...r); if (Math.max(Math.abs(r[0][0] - x), Math.abs(r[0][1] - z)) > 1.6) return o.path.shift(); return o.path.shift(); }
   } return null;
 }
+function pace() { const run = G.run && G.energy > 0; P.ran = run; return P.held > G.time ? 0 : P.slowT > G.time ? 1 : P.ride ? MOUNTS[P.ride].sp : run ? buffed('speed') ? 4 : 3 : 2; } // tiles in one tick
+function keyStep(steps, n) { const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); if (!f && !r) return; P.goal = P.make = null; P.path = []; if (P.job?.act !== 'spin') P.job = null; const a = Math.atan2(-Math.sin(cam.yaw) * f + Math.cos(cam.yaw) * r, -Math.cos(cam.yaw) * f - Math.sin(cam.yaw) * r); nudge(steps, Math.sin(a), Math.cos(a), n * PACE); }
+let keySig = ''; const keySay = () => keysMove() ? [keys.KeyW, keys.KeyA, keys.KeyS, keys.KeyD].map(k => k ? 1 : 0).join('') + Math.round(cam.yaw * 10) : '';
+function keyWatch() { const k = keySay(); if (k === keySig || P.job) return; const was = keySig; keySig = k; if (k || was) stepNow(); } // a key that goes down or up counts at once too
+function stepNow() { // set off, turn or stop right away, with what is left of this tick
+  if (P.dead || P.vault || P.job || G.paused || !G.started || !G.area.free(P.x, P.z)) return; const from = clamp((G.tk || 0) / TICK, 0, 1), left = 1 - from, n = pace(); if (!n || left < .04) return; const steps = [[P.x, P.z]]; P.steps = null;
+  if (keysMove()) keyStep(steps, n * left); else if (P.goal?.e) heroGoal(n * left, steps, true); else if (P.path.length) stride(steps, P.path, n * left * PACE);
+  if (steps.length > 1) { steps.from = from; P.steps = steps; P.make = null; if (openPanel === 'craft') show(null); }
+}
 function heroTick() {
   P.cool = Math.max(0, P.cool - 1); fightTick(); { const j = P.job; if (j && j.t >= j.dur - .08) { if (!j.done) { j.done = true; j.fn(); } if (P.job === j) P.job = null; } }
   if (P.dead || P.vault) { queue.length = 0; return; } for (const f of queue.splice(0)) f(); if (P.dead || P.vault || G.paused) return;
-  const run = G.run && G.energy > 0, n = P.held > G.time ? 0 : P.slowT > G.time ? 1 : P.ride ? MOUNTS[P.ride].sp : run ? buffed('speed') ? 4 : 3 : 2, steps = [[P.x, P.z]], A = G.area; P.ran = run;
+  const n = pace(), steps = [[P.x, P.z]]; keySig = keySay();
   if (keysMove()) {
-    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    if (f || r) { P.goal = P.make = null; P.path = []; if (P.job?.act !== 'spin') P.job = null; const a = Math.atan2(-Math.sin(cam.yaw) * f + Math.cos(cam.yaw) * r, -Math.cos(cam.yaw) * f - Math.sin(cam.yaw) * r); nudge(steps, Math.sin(a), Math.cos(a), n * PACE); }
+    keyStep(steps, n);
   } else if (P.goal?.e) { if (!P.job) heroGoal(n, steps); }
   else if (P.path.length && !P.job) stride(steps, P.path, n * PACE);
   if (steps.length > 1) { P.steps = steps; P.make = null; if (openPanel === 'craft') show(null); } else if (P.make) makeTick();
 }
-function heroGoal(n, steps) {
+function heroGoal(n, steps, early) { // early: between two ticks, only walking and talking
   const g = P.goal, e = g.e, s = stats(), A = G.area, live = ['mob', 'folk', 'peer'].includes(e.type) || !!(e.type === 'node' && e.m), [ex, ez] = e.type === 'mob' ? endOf(e) : [e.x, e.z], dist = (x, z) => Math.hypot(ex - x, ez - z);
   const reach = (x, z) => e.type === 'peer' ? 2.2 : e.type === 'mob' ? (s.range && A.clear(x, z, ex, ez) ? s.range : s.arm) + e.r : e.reach, side = e.type === 'mob' && !s.range && s.arm < 1.5 && e.r < 1, near = (x, z) => (side ? beside(x, z, ex, ez) : dist(x, z) <= reach(x, z)) && (e.home === undefined || homeAt[A.cell(x, z)] === e.home) && (g.loose || (s.range && e.type === 'mob' && dist(x, z) > s.arm + e.r) || A.sees(x, z, ex, ez, e.r || .5)), far = (e.type === 'peer' ? 2.2 : e.type === 'mob' ? (s.range || s.arm) + e.r : e.reach) + .1, d = dist(P.x, P.z);
   if (e.dead || (e.type === 'node' && e.gone) || e.area !== A) { P.goal = null; P.path = []; return; }
@@ -324,7 +341,7 @@ function heroGoal(n, steps) {
     if (!P.path.length) { if (d > reach(P.x, P.z) + 1.6 || (g.stuck = (g.stuck || 0) + 1) > 4) { P.goal = null; log("You can't get there."); } return; }
     stride(steps, P.path, n * PACE, near); return;
   }
-  P.path = [];
+  P.path = []; if (early && (['mob', 'node', 'peer'].includes(e.type) || g.verb)) return;
   if (P.ride && (e.type === 'mob' || e.type === 'node' || g.verb === 'steal' || e.type === 'loot' && ents.here.some(o => o.state === 'fight'))) rideOff();
   if (e.type === 'mob') { if (P.tool) dressHero(); if (P.cool <= 0 && !(e.away > 0) && !slayLocked(e)) attack(e, s, reach(P.x, P.z)); }
   else if (e.type === 'node') gather(e);
@@ -498,10 +515,10 @@ function clickWorld() {
 }
 function aimAt(e, verb) {
   if (e.tap && !verb && e.tap(e) !== false) return; // things in the guild halls that react at once
-  { if (P.goal?.e !== e || verb) { P.goal = { e, verb }; P.make = null; P.path = []; if (P.job?.act !== 'attack' && P.job?.act !== 'spin') P.job = null; } clickMark(e); }
+  { if (P.goal?.e !== e || verb) { P.goal = { e, verb }; P.make = null; P.path = []; if (P.job?.act !== 'attack' && P.job?.act !== 'spin') P.job = null; stepNow(); } clickMark(e); }
 }
 function walkTo() {
-  const g = pickGround(); if (!g) return; if (P.job?.act !== 'spin') P.job = null; P.goal = P.make = null; P.path = G.area.path(...endOf(P), g[0], g[1]);
+  const g = pickGround(); if (!g) return; if (P.job?.act !== 'spin') P.job = null; P.goal = P.make = null; if (!P.job && !(P.held > G.time) && G.area.free(P.x, P.z)) P.steps = null; P.path = G.area.path(...endOf(P), g[0], g[1]); stepNow();
   const end = P.path[P.path.length - 1]; if (end) clickMark(null, ...end);
 }
 function updateCamera(dt) {
@@ -519,7 +536,7 @@ function updateCamera(dt) {
 function tick(dt) {
   if (G.hold && G.started) return;
   G.time += dt; if (G.started && !G.paused) G.playtime += dt; const go = !G.paused || !G.started;
-  questTick(dt); if (go) { nearFight = null; refresh(dt); if (G.started) runTicks(dt); tickMarket(dt); for (const e of [...ents.here]) e.type === 'mob' ? G.started && updateMob(e, dt) : e.type === 'node' ? updateNode(e, dt) : e.type === 'npc' ? updateNpc(e, dt) : e.type === 'folk' ? updateFolk(e, dt) : e.type === 'peer' ? NET.move(e, dt) : e.chest && (e.obj.lid.rotation.x = lerp(e.obj.lid.rotation.x, G.flags[e.id] ? -1.9 : 0, dt * 6)); updateHero(dt); hallTick(dt); huntTick(dt); updateSlams(dt); updateZones(dt); raidTick(dt); updateLoot(dt); updateShots(dt); updateWorld(dt);
+  questTick(dt); if (go) { nearFight = null; refresh(dt); if (G.started) { runTicks(dt); if (!G.paused) keyWatch(); } tickMarket(dt); for (const e of [...ents.here]) e.type === 'mob' ? G.started && updateMob(e, dt) : e.type === 'node' ? updateNode(e, dt) : e.type === 'npc' ? updateNpc(e, dt) : e.type === 'folk' ? updateFolk(e, dt) : e.type === 'peer' ? NET.move(e, dt) : e.chest && (e.obj.lid.rotation.x = lerp(e.obj.lid.rotation.x, G.flags[e.id] ? -1.9 : 0, dt * 6)); updateHero(dt); hallTick(dt); huntTick(dt); updateSlams(dt); updateZones(dt); raidTick(dt); updateLoot(dt); updateShots(dt); updateWorld(dt);
     if (G.stage === 6 && count('key')) { advance(7, 60); log('You have the barrow key. The door is far to the north.', '#ffe08a'); }
     if (G.stage === 7 && nearFight?.kind === 'king') { G.stage = 8; changed(); }
     if ((G.stage === 8 || G.stage === 7) && count('ember')) advance(9, 80); }
