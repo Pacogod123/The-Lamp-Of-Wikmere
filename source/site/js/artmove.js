@@ -15,13 +15,20 @@ function mvAt(k, t, rest, out, pos) { // the pose at one moment, as turns in the
 }
 const mvMix = (A, B, k, mask, pa, pb) => { for (let i = 0; i < 22; i++) A[i].slerp(B[i], mask ? k * mask[i] : k); if (pa) for (let j = 0; j < 3; j++) pa[j] = lerp(pa[j], pb[j], mask ? 0 : k); };
 const mvLoop = (t, d) => ((t % d) + d) % d;
+function mvLow(A, Q) { // how far below the hips the lower foot is
+  const L = A.rig.loc, { v, w } = MVT; let low = 9; for (const s of ['_l', '_r']) { v.copy(L[BN['thigh' + s]]).applyQuaternion(Q[BN.pelvis]); v.add(w.copy(L[BN['calf' + s]]).applyQuaternion(Q[BN['thigh' + s]])).add(w.copy(L[BN['foot' + s]]).applyQuaternion(Q[BN['calf' + s]])); low = Math.min(low, v.y); } return low;
+}
+function mvStride(A, Q, pos, k) { // a quick walk takes longer steps and swings the arms more, instead of only moving the feet faster. The feet stay on the ground
+  const W = A.rig.W, was = mvLow(A, Q); for (const s of ['_l', '_r']) for (const [b, f] of [['thigh', .5], ['calf', .5], ['upperarm', .45], ['lowerarm', .4]]) { const i = BN[b + s], e = 1 + (k - 1) * f; MVT.t.copy(W[i]); if (MVT.t.dot(Q[i]) < 0) MVT.t.set(-MVT.t.x, -MVT.t.y, -MVT.t.z, -MVT.t.w); Q[i].copy(MVT.t.slerp(Q[i], e)); }
+  for (const [b, x] of [['spine_01', .05], ['spine_02', .09], ['spine_03', .11]]) Q[BN[b]].premultiply(MVT.t.setFromAxisAngle(MVT.w.set(1, 0, 0), x * (k - 1) / .55)); pos[1] += (was - mvLow(A, Q)) / A.rig.loc[0].y;
+}
 function mvWalk(m, A, a, t, dt) { // standing, walking and running, at the speed the ground really goes by
   const R = A.rig.rot, r = m.root.position, L = A.last ||= r.clone(), size = m.root.scale.x, moved = Math.hypot(r.x - L.x, r.z - L.z) / Math.max(dt, .001); L.copy(r); const mv = a.move || 0;
-  const guess = mv * ((a.rate || 1) > 1 ? 5.4 : 1.7); A.sp = lerp(A.sp ?? guess, moved > .2 && moved < 14 ? moved : guess, 1 - Math.exp(-dt * 9)); const sp = A.sp / size, leg = A.rig.loc[0].y * A.S, run = smooth(2, 3.7, sp);
-  const cw = 1.34 * leg / .95, cj = 4.4 * leg / .95; A.cyc = ((A.cyc ?? Math.random()) + dt * (mv > .04 ? lerp(clamp(sp / cw, .55, 2.1) / ANIMDATA.walk.d, clamp(sp / cj, .72, 1.5) / ANIMDATA.jog.d, run) : 0)) % 1;
+  const guess = mv * ((a.rate || 1) > 1 ? 5.4 : 1.7); A.sp = lerp(A.sp ?? guess, moved > .2 && moved < 14 ? moved : guess, 1 - Math.exp(-dt * 9)); const sp = A.sp / size, leg = A.rig.loc[0].y * A.S, run = smooth(4.1, 4.9, A.sp / Math.max(1, size));
+  const cw = 1.34 * leg / .95, wide = 1 + .55 * smooth(1.6, 3.2, sp), cj = 4.4 * leg / .95; A.cyc = ((A.cyc ?? Math.random()) + dt * (mv > .04 ? lerp(clamp(sp / cw / wide, .55, 1.75) / ANIMDATA.walk.d, clamp(sp / cj, .72, 1.5) / ANIMDATA.jog.d, run) : 0)) % 1;
   const g = smooth(.02, .55, mv), T = t + (m.br || 0) * 3, arm = A.arm = lerp(A.arm || 0, a.guard ? 1 : 0, 1 - Math.exp(-dt * 7)), talk = A.talk = lerp(A.talk || 0, a.talk ? 1 : 0, 1 - Math.exp(-dt * 5)), { QA, QB, pA, pB } = MVT;
   { const I = A.idle || 'idle'; mvAt(I, mvLoop(T, ANIMDATA[I].d), R, QA, pA); } if (g < .98) { if (talk > .02) { mvAt('talk', mvLoop(T, ANIMDATA.talk.d), R, QB, pB); mvMix(QA, QB, talk, null, pA, pB); } if (arm > .02) { mvAt('guard', mvLoop(T, ANIMDATA.guard.d), R, QB, pB); mvMix(QA, QB, arm, null, pA, pB); } }
-  if (g > .01) { if (run < .99) { mvAt('walk', A.cyc * ANIMDATA.walk.d, R, QB, pB); mvMix(QA, QB, run > .01 ? 1 : g, null, pA, pB); } if (run > .01) { mvAt('jog', A.cyc * ANIMDATA.jog.d, R, QB, pB); mvMix(QA, QB, run * (run < .99 ? 1 : g), null, pA, pB); } }
+  if (g > .01) { if (run < .99) { mvAt('walk', A.cyc * ANIMDATA.walk.d, R, QB, pB); if (wide > 1.01) mvStride(A, QB, pB, wide); mvMix(QA, QB, run > .01 ? 1 : g, null, pA, pB); } if (run > .01) { mvAt('jog', A.cyc * ANIMDATA.jog.d, R, QB, pB); mvMix(QA, QB, run * (run < .99 ? 1 : g), null, pA, pB); } }
   if (a.look && !mv) { const s = A.see = lerp(A.see || 0, clamp(a.look, -1.1, 1.1), 1 - Math.exp(-dt * 6)); QA[BN.neck_01].premultiply(MVT.t.setFromAxisAngle(MVT.Y, s * .4)); QA[BN.Head].premultiply(MVT.t.setFromAxisAngle(MVT.Y, s * .8)); } else A.see = lerp(A.see || 0, 0, 1 - Math.exp(-dt * 6));
   return g;
 }

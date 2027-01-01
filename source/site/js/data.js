@@ -303,17 +303,16 @@ const SHOPS = { odo: { title: "Odo's stall", items: ['rod', 'hatchet', 'potion',
 const TOWNMOD = { Wickmere: { herb: .85, potion: .9, bone: .8, wood: .95, cloth: 1.15, relic: 1.1 }, Saltmarket: { fish: .78, food: .95, ore: 1.18, wood: 1.2, gem: 1.12, hide: 1.15, goods: 1.25 }, Barleyholt: { crop: .75, seed: .85, food: .85, hide: .85, ammo: 1.15, potion: 1.18 }, 'Sunscar camp': { relic: .82, gem: .85, food: 1.35, fish: 1.35, crop: 1.35, herb: 1.15 }, Hoarfell: { ore: .8, wood: 1.08, food: 1.3, crop: 1.3, cloth: 1.25, rune: 1.15 }, Petalbrook: { wood: .85, herb: .9, cloth: .85, goods: 1.35, ore: 1.05 }, Thornwick: { ammo: .85, herb: .88, cloth: .9, gem: 1.2, food: 1.15 }, Silverbough: { wood: .8, potion: .85, rune: .9, ore: 1.3, hide: 1.2 }, Redrock: { gem: .82, ore: .9, crop: 1.4, fish: 1.4, potion: 1.15 }, Glimmerhold: { ore: .84, gem: .9, food: 1.4, wood: 1.35, fish: 1.3 }, 'Port Coral': { fish: .75, crop: .85, relic: 1.25, hide: 1.25, ammo: 1.2 }, Sporehollow: { herb: .8, potion: .85, rune: .85, ore: 1.2, crop: 1.25, bone: 1.2 } };
 const TRADE = Object.keys(ITEMS).filter(k => !ITEMS[k].quest), CATS = { all: 'Everything', ore: 'Ore and metal', wood: 'Logs', fish: 'Raw fish', food: 'Food', crop: 'Crops', seed: 'Seeds', herb: 'Herbs', potion: 'Potions', hide: 'Hides', cloth: 'Cloth', gem: 'Gems', rune: 'Runes', ammo: 'Arrows', bone: 'Bones', tool: 'Tools', goods: 'Furniture', relic: 'Relics' };
 const NEWS = [['%s is in short supply. Prices are up.', 1.45], ['A big shipment of %s came in. Prices are down.', .66], ['Everyone in Saltmarket wants %s this week.', 1.35], ['Traders are dumping %s. Prices are down.', .72]];
-const priceAt = (id, town) => Math.max(1, ITEMS[id].price * (G.market[id]?.p || 1) * (TOWNMOD[town]?.[ITEMS[id].cat] || 1)), fee = () => Math.max(.01, .06 - skillLvl('trade').l * .0008);
+const priceAt = (id, town) => Math.max(1, ITEMS[id].price * (G.market[id]?.p || 1)), fee = () => Math.max(.01, .06 - skillLvl('trade').l * .0008);
 const topP = id => ITEMS[id].cat === 'tool' ? 1.1 : 3; // how far a price can climb
 const depth = id => .0035 * Math.max(.12, Math.min(4, ITEMS[id].price / 16 / MONEY));
 function quote(id, n, town, buy) { let sum = 0, p = priceAt(id, town); const d = depth(id); for (let i = 0; i < n; i++) { p *= buy ? 1 + d : 1 - d; sum += Math.max(.5, p); } return Math.max(1, buy ? Math.ceil(sum * 1.03) : Math.floor(sum * (1 - fee()))); }
-function moveMarket(id, n) { const m = G.market[id]; m.p = clamp(m.p * (n > 0 ? (1 + depth(id)) ** n : (1 - depth(id)) ** -n), .25, topP(id)); }
 let mktT = 0, newsT = 40;
 function tickMarket(dt) {
   mktT -= dt; newsT -= dt; if (mktT > 0) return; mktT = 6; tickDemand();
-  for (const id of TRADE) { const m = G.market[id]; m.p = clamp(m.p * Math.exp((Math.random() - .5) * .035) + (1 - m.p) * .012, .25, topP(id)); if (++m.k >= 5) { m.k = 0; m.h.push(Math.round(m.p * 100) / 100); if (m.h.length > 24) m.h.shift(); } }
-  if (newsT < 0) { newsT = rr(90, 170); const id = pick(TRADE.filter(k => !ITEMS[k].bind)), [t, f] = pick(NEWS); G.market[id].p = clamp(G.market[id].p * f, .25, topP(id)); G.news = t.replace('%s', ITEMS[id].name); log('Market: ' + G.news, '#a8e0ff'); }
-  for (const o of [...G.offers]) if (o.got < o.n && Math.random() < fillOdds(o.id, o.price, o.buy)) filled(o, Math.min(o.n - o.got, Math.max(1, Math.ceil(o.n * rr(.08, .35)))));
+  for (const id of TRADE) { const m = G.market[id]; m.p = clamp(m.p * Math.exp((Math.random() - .5) * .02) + (1 - m.p) * .012, .25, topP(id)); if (++m.k >= 5) { m.k = 0; m.h.push(Math.round(m.p * 100) / 100); if (m.h.length > 24) m.h.shift(); } }
+  if (newsT < 0) { newsT = rr(90, 170); const id = pick(TRADE.filter(k => !ITEMS[k].bind)), [t, f] = pick(NEWS); G.market[id].p = clamp(G.market[id].p * f, .25, topP(id)); exNews(id, f); G.news = t.replace('%s', ITEMS[id].name); log('Market: ' + G.news, '#a8e0ff'); }
+  exTick();
   tickDeals();
 }
 const freshMarket = () => Object.fromEntries(TRADE.map(id => { let p = rr(.8, 1.2); const h = Array.from({ length: 16 }, () => Math.round((p = clamp(p * rr(.95, 1.05) + (1 - p) * .1, .5, 1.6)) * 100) / 100); return [id, { p, h, k: 0 }]; }));

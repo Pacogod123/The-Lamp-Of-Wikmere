@@ -92,15 +92,15 @@ const LOG = {}, LKEY = {}; // LOG: a page for each source. LKEY: what each entry
   const relic = (id, q, kind, tier, n, c, b, one, more) => { UNIQ[q] = { boss: '', in: one || 1, kind, tier, n, c, fx: null, b: val(tier, b), price: 0, bind: 1 }; METAL['q_' + q] = CLOTH['q_' + q] = HIDE['q_' + q] = c; put(id, 'b_' + q, { t: 'gear', q, n, one, ...more }); };
   const pet = (id, key) => PETS[key] && put(id, 'p_' + key, { t: 'pet', n: PETS[key][0], pet: key, one: MOBS[key] ? PETIN(key) : 0, own: 1 });
   for (const [k, m] of Object.entries(MOBS)) if (m.raid) continue; else if (m.boss) {
-    const [n, s, c, q, kind, tier, gn, gc, b] = BOSSLOOT[k]; page(k, m.name, 'boss', 'Defeated', m.lvl); trophy(k, 't_' + k, [n, s, c, `Taken from ${m.name}.`], 25, 100 + m.lvl * 14); relic(k, q, kind, tier, gn, gc, b, 75); const u = RAREOF[k]; if (u) put(k, 'u_' + u, { t: 'gear', q: u, n: UNIQ[u].n, one: UNIQ[u].in, own: 1, mega: 1 }); pet(k, k);
-  } else if (TROPHY[k]) { page(k, m.name, 'mob', 'Defeated', m.lvl); trophy(k, 't_' + k, TROPHY[k], 250, 30 + m.lvl * 9); const u = RAREOF[k]; if (u) put(k, 'u_' + u, { t: 'gear', q: u, n: UNIQ[u].n, one: UNIQ[u].in, own: 1, mega: 1 }); pet(k, k); }
+    const [n, s, c, q, kind, tier, gn, gc, b] = BOSSLOOT[k]; page(k, m.name, 'boss', 'Defeated', m.lvl); trophy(k, 't_' + k, [n, s, c, `Taken from ${m.name}.`], 40, 100 + m.lvl * 14); relic(k, q, kind, tier, gn, gc, b, 130); const u = RAREOF[k]; if (u) put(k, 'u_' + u, { t: 'gear', q: u, n: UNIQ[u].n, one: UNIQ[u].in, own: 1, mega: 1 }); pet(k, k);
+  } else if (TROPHY[k]) { page(k, m.name, 'mob', 'Defeated', m.lvl); trophy(k, 't_' + k, TROPHY[k], 400, 30 + m.lvl * 9); const u = RAREOF[k]; if (u) put(k, 'u_' + u, { t: 'gear', q: u, n: UNIQ[u].n, one: UNIQ[u].in, own: 1, mega: 1 }); pet(k, k); }
   for (const [k, [n, group, how, l, gear]] of Object.entries(FEATS)) {
     page(k, n, group, how); if (k === 'course0') { CUPS.forEach(([cn, c, t], i) => trophy(k, 'c_' + i, [cn, 'ribbon', [c], `For beating the clock in ${t}.`], 1, 60 + i * 80, { once: 1, on: 'course' + i, how: `Beat the clock in ${t}` })); }
-    l.forEach((t, i) => trophy(k, 'f_' + k + i, t, t[4], group === 'skills' ? (i ? 900 : 250) : Math.min(1600, 16 * t[4]), group === 'guild' ? { how: `Buy it for ${GCOST[i]} guild points`, own: 1 } : undefined)); if (gear) for (const g of Array.isArray(gear[0]) ? gear : [gear]) relic(k, ...g.slice(0, 6), g[6], group === 'guild' ? { how: `Buy it for ${gearCost(g[0])} guild points`, own: 1 } : undefined);
+    l.forEach((t, i) => trophy(k, 'f_' + k + i, t, Math.round(t[4] * 1.5), group === 'skills' ? (i ? 900 : 250) : Math.min(1600, 16 * t[4]), group === 'guild' ? { how: `Buy it for ${GCOST[i]} guild points`, own: 1 } : undefined)); if (gear) for (const g of Array.isArray(gear[0]) ? gear : [gear]) relic(k, ...g.slice(0, 6), g[6], group === 'guild' ? { how: `Buy it for ${gearCost(g[0])} guild points`, own: 1 } : undefined);
     if (k === 'ring') [0, 1].forEach(i => trophy(k, 'r_' + i, [`${RINGS_AT[i]} belt`, 'badge', [['#c9483a', '#d8a04a', '#6fb8e0'][i], '#ffd45a'], `For holding the ring in ${RINGS_AT[i]}.`], 1, 150 + i * 200, { once: 1, on: 'ring' + i, how: `Hold the ring in ${RINGS_AT[i]}` }));
     if (k === 'raid') for (const q in VRARE) put(k, 'u_' + q, { t: 'gear', q, n: UNIQ[q].n, one: UNIQ[q].in, own: 1, mega: 1 });
     if (k === 'bounty') put(k, 'u_slayhelm', { t: 'gear', q: 'slayhelm', n: 'Slayer Helm', one: 1, own: 1, how: 'Learn it for 400 Slayer points, then make it' });
-    if (k === 'week') put(k, 'm_steed', { t: 'mount', n: 'Star steed', one: 25, own: 1 }); pet(k, k);
+    if (k === 'week') put(k, 'm_steed', { t: 'mount', n: 'Star steed', one: 50, own: 1 }); pet(k, k);
   }
   page('gift', "Dot's rewards", 'feats', 'Fill your log and see Dot in Merrowfair'); for (const [at, ...g] of GIFTS) relic('gift', ...g, 0, { how: `Fill ${at} places`, gift: at });
 }

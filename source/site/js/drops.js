@@ -35,7 +35,7 @@ const dtab = (key, l) => { const T = DTAB[key]; if (typeof T === 'function') ret
 const TABLE = {};
 for (const [k, text] of Object.entries(DROPS)) {
   const m = MOBS[k], one = s => { const [t, q = '1'] = s.trim().split('*'), [a, b = a] = q.split('-').map(Number); return { id: t, a, b }; }, [al, main, extra] = text.split(';').map(s => s.trim());
-  const T = TABLE[k] = { always: al === 'nothing' ? [] : al.split(',').map(one), main: main.split(',').map(s => { const [, w, r] = s.trim().match(/^(\d+) (.+)$/); return { w: +w, ...one(r) }; }), extra: (extra || '').split(',').filter(s => s.trim()).map(s => { const [, r, n] = s.trim().match(/^(\S+) 1\/(\d+)$/); return { one: +n, ...one(r) }; }), rolls: m.boss ? 2 : 1 };
+  const T = TABLE[k] = { always: al === 'nothing' ? [] : al.split(',').map(one), main: main.split(',').map(s => { const [, w, r] = s.trim().match(/^(\d+) (.+)$/); return { w: +w, ...one(r) }; }), extra: (extra || '').split(',').filter(s => s.trim()).map(s => { const [, r, n] = s.trim().match(/^(\S+) 1\/(\d+)$/); return { one: r === '#rare' ? Math.round(n * 1.6) : +n, ...one(r) }; }), rolls: m.boss ? 2 : 1 };
   T.sum = T.main.reduce((n, r) => n + r.w, 0);
   // the same thing written out flat, [thing, chance, most, fewest], for the wiki and everything else that asks "who drops this?"
   const F = {}, put = (id, c, a, b) => { if (id === 'nothing') return; if (id === 'coins') { m.coinc = 1 - (1 - (m.coinc || 0)) * (1 - c); return; } if (id[0] === '#') { const t = dtab(id, m.lvl), s = t.reduce((n, r) => n + r[0], 0); for (const [w, i, x, y] of t) if (i !== 'coins') put(i, c * w / s, x * a, y * b); return; } const f = F[id]; if (f) { f[1] = 1 - (1 - f[1]) * (1 - c); f[2] = Math.max(f[2], b); f[3] = Math.min(f[3], a); } else F[id] = [id, c, b, a]; };
@@ -47,3 +47,4 @@ function rollDrops(k) { // the real roll, once for every monster you defeat
   T.always.forEach(r => give(r.id, r.a, r.b)); for (let i = 0; i < T.rolls; i++) { let r = Math.random() * T.sum; for (const x of T.main) if ((r -= x.w) < 0) { give(x.id, x.a, x.b); break; } } for (const x of T.extra) if (Math.random() < 1 / x.one) give(x.id, x.a, x.b); return out;
 }
 sells('clover', ['melonseed', 'pepperseed', 'berryseed', 'dawnseed']); sells('hod', ['starspade']); sells('marlow', ['starrod']);
+for (const u of Object.values(UNIQ)) if (u.boss && !u.raid) u.in *= 2; else if (u.raid) u.in = Math.round(u.in * 1.5); // the mega rares are twice as rare since version 35, the ones from the Vault half as much again

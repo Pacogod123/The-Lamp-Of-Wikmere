@@ -149,7 +149,7 @@ function touchStone(i) {
 }
 
 // ---------- the chest ----------
-const vFull = L => vHP(L) * 6.6, raidShare = () => clamp(RAID.pts / vFull(RAID.lvl), 0, 1.1), rareOdds = () => Math.min(.2, oddsNow(30, G.raidDry) * (RAID.lvl / 85) ** 1.6 * raidShare());
+const vFull = L => vHP(L) * 6.6, raidShare = () => clamp(RAID.pts / vFull(RAID.lvl), 0, 1.1), rareOdds = () => Math.min(.2, oddsNow(45, G.raidDry) * (RAID.lvl / 85) ** 1.6 * raidShare());
 const VTABLE = [['cometite', 7, 14], ['crystalshard', 10, 22], ['starore', 12, 26], ['emberite', 8, 16], ['dragonscale', 5, 11], ['dragonbones', 6, 12], ['elderlog', 14, 30], ['stormrune', 120, 260], ['frostrune', 160, 320], ['cometarrow', 90, 200], ['obsidianarrow', 120, 260], ['garnet', 8, 16], ['pearl', 6, 13], ['starfruit', 8, 16], ['ashbloom', 9, 18], ['banquet', 3, 6], ['starbloom', 3, 6], ['saintdraught', 3, 7], ['furypotion', 2, 5], ['wardpotion', 2, 5], ['fossil', 5, 10], ['map', 2, 4], ['voidstone', 2, 5], ['voidhide', 2, 4], ['voidrune', 60, 140]].filter(r => ITEMS[r[0]]);
 function openVaultChest() {
   if (RAID.n < 8) return log('It will not open while the wyrm lives.'); if (RAID.got) return log('The chest is empty. It fills again on your next run.'); RAID.got = true; sfx('chest'); const [x, z] = vmid(9), q = raidShare(), L = RAID.lvl, f = (.35 + .65 * Math.min(1, q)) * (.45 + .55 * L / 90), drop = l => dropLoot(x + rr(-3, 3), z + rr(-3, .5), l); G.raids = (G.raids || 0) + 1; tally('raid', 1); caRaid();

@@ -32,7 +32,7 @@ function panelBag(id) { // called whenever a window opens or closes
   if (WITHBAG[id]) { if (!bagOpen) showBag(true, true); else drawBag(); } else if (bagAuto && !bagPin) showBag(false); else if (bagOpen) drawBag();
 }
 function clickOut() { // a click on the world closes whatever is open. Only a pinned bag and the prayer window stay, so you can switch prayers while you fight
-  let did = false; if (!$('talk').hidden) { runTalk(null, null); did = true; } if (openPanel && openPanel !== 'prayer') { show(null); did = true; } if (bagOpen && !bagPin) { showBag(false); did = true; } if (did) hideTip(); return did;
+  let did = false; if (!$('talk').hidden) { runTalk(null, null); did = true; } if (openPanel && openPanel !== 'prayer' && !deskKeep()) { show(null); did = true; } if (bagOpen && !bagPin) { showBag(false); did = true; } if (did) hideTip(); return did;
 }
 function uiTick(dt) {
   playTick(dt);
@@ -70,7 +70,7 @@ function bagClick(i, e) { // what a click on something in your bag does depends 
   else if (openPanel === 'pouch') s.id && isRune(s.id) ? pouchPut(s.id) : s.id === 'runepouch' ? show(null) : log('Only runes fit in the pouch.');
   else if (openPanel === 'trade') { if (bound(s)) return note('You cannot trade that.'); NET.change(t => { if (t.items.length >= 8) return note('Eight items at a time.'); if (s.gear) { if (!t.items.some(q => q.gear === s.gear)) t.items.push({ gear: s.gear }); } else { const q = t.items.find(q => q.id === s.id), left = count(s.id) - (q?.n || 0), n = e.shiftKey ? 1 : Math.min(left, s.n); if (left > 0) q ? q.n += n : t.items.push({ id: s.id, n }); } }); }
   else if (openPanel === 'shop') sellHere(s, 1);
-  else if (openPanel === 'market') { if (bound(s) || (s.id && !TRADE.includes(s.id))) return log(potOf(s.id) ? 'The market only takes full bottles. Decant your open ones first.' : "The market doesn't trade that."); Object.assign(mk, { tab: 'mine', r: 0, p: 0, say: '', side: 'sell', g: s.gear ? s.gear.uid : null, id: s.gear ? null : s.id, n: s.gear ? 1 : count(s.id) }); PANELS.market.draw(); }
+  else if (openPanel === 'market') { if (bound(s) || (s.id && !TRADE.includes(s.id))) return log(potOf(s.id) ? 'The market only takes full bottles. Decant your open ones first.' : "The market doesn't trade that."); Object.assign(mk, { tab: 'mine', w: null, r: 0, p: 0, say: '', side: 'sell', g: s.gear ? s.gear.uid : null, id: s.gear ? null : s.id, n: s.gear ? 1 : count(s.id) }); PANELS.market.draw(); }
   else act(() => { const k = G.bag.indexOf(s); if (k >= 0) e.shiftKey ? dropSlot(k) : useSlot(k); });
 }
 function sellHere(s, n) { if (bound(s)) return note("You can't sell that."); const i = G.bag.indexOf(s); if (i < 0) return; const v = sellPrice(s); if (s.gear) { G.bag.splice(i, 1); n = 1; } else { n = Math.min(n, count(s.id)); take(s.id, n); } G.coins += v * n; sfx('coin'); note(`Sold ${n > 1 ? n + ' ' : ''}${nameOf(s)} for ${(v * n).toLocaleString()} coins.`); changed(); }

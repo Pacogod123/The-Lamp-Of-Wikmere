@@ -3,7 +3,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const canvas = document.getElementById('view');
 const renderer = (() => { try { return new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { const b = document.getElementById('go'); b.disabled = true; b.textContent = "This computer or browser can't show 3D graphics"; throw e; } })();
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.debug.checkShaderErrors = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, .3, 170);
 const cam = { yaw: .45, pitch: .82, dist: 17, x: 0, z: 26, y: 1, shake: 0 };
 
@@ -125,12 +125,12 @@ function useSlot(i) {
 }
 function unequip(slot) { const g = G.gear[slot]; if (!g) return; if (G.bag.length >= BAG) return log('Your bag is full.', '#ffb08f'); delete G.gear[slot]; G.bag.push({ gear: g }); G.hp = Math.min(G.hp, stats().max); dressHero(); sfx('equip'); changed(); }
 function drink(id, s = G.bag.find(b => b.id === id)) {
-  if (G.cd.potion > 0) return log('Wait a moment before the next one.'); const t = ITEMS[id]; if (G.hp >= stats().max && !(t.pep && G.energy < 95)) return log('You are already at full health.');
-  if (!s || !sipFrom(s)) return; caAte(); heal(Math.round(t.heal * (perk('hp', 40) ? 1.1 : 1))); if (t.pep) G.energy = Math.min(100, G.energy + t.pep); if (t.bless) G.faith = Math.min(faithMax(), G.faith + t.bless); G.cd.potion = 1.8; P.cool = Math.max(P.cool, 3); sfx('drink'); P.m.sipT = .8; burst(P.x, P.y + 1, P.z, '#ff8f8f', 12, 2);
+  if (G.cd.potion > 0) return log('Wait a moment before the next one.'); const t = ITEMS[id]; if (G.hp >= overCap(t) && !(t.pep && G.energy < 95)) return log(t.over && G.hp > stats().max ? 'You could not eat another bite.' : 'You are already at full health.');
+  if (!s || !sipFrom(s)) return; caAte(); heal(Math.round(t.heal * (perk('hp', 40) ? 1.1 : 1)), overCap(t)); if (t.fx) { G.buff[t.fx[0]] = Math.max(G.buff[t.fx[0]] || 0, t.fx[1]); log(`${t.name}: ${BUFFS[t.fx[0]][0]} for ${t.fx[1]} seconds.`, '#ffe08a'); } if (t.pep) G.energy = Math.min(100, G.energy + t.pep); if (t.bless) G.faith = Math.min(faithMax(), G.faith + t.bless); G.cd.potion = 1.8; P.cool = Math.max(P.cool, 3); sfx('drink'); P.m.sipT = .8; burst(P.x, P.y + 1, P.z, '#ff8f8f', 12, 2);
 }
 const HEALS = Object.keys(ITEMS).filter(k => ITEMS[k].heal).sort((a, b) => ITEMS[a].heal - ITEMS[b].heal), foodCount = () => HEALS.reduce((n, k) => n + count(k), 0);
-const quickPotion = () => { const id = HEALS.filter(count); if (!id.length) return log('You have nothing to drink or eat. Cook some food, or buy potions from Odo.'); const miss = stats().max - G.hp; drink(id.find(k => ITEMS[k].heal >= miss * .8) || id.find(k => ITEMS[k].heal === ITEMS[id[id.length - 1]].heal)); };
-function heal(v) { v = Math.max(v, 0); const m = stats().max, d = Math.min(v, m - G.hp); if (d >= 1) floater(P, '+' + Math.round(d), 'heal'); if (d > 0) G.hp += d; }
+const quickPotion = () => { const id = HEALS.filter(count); if (!id.length) return log('You have nothing to drink or eat. Cook some food, or buy potions from Odo.'); const miss = stats().max - G.hp; if (miss <= 0 && G.energy >= 95) return log('You are already at full health.'); drink(id.find(k => ITEMS[k].heal >= miss * .8) || id.find(k => ITEMS[k].heal === ITEMS[id[id.length - 1]].heal)); };
+function heal(v, m = stats().max) { v = Math.max(v, 0); const d = Math.min(v, m - G.hp); if (d >= 1) floater(P, '+' + Math.round(d), 'heal'); if (d > 0) G.hp += d; }
 
 // ---------- experience and story ----------
 function addSkill(k, v) {
@@ -142,7 +142,7 @@ function addXp(v) { ['atk', 'str', 'def', 'hp'].forEach(k => addSkill(k, v * 6))
 function reward(xp, coins) { if (coins) { G.coins += coins; log(`You got: ${coins} coins`, '#ffe08a'); } addXp(xp); sfx('quest'); }
 function advance(stage, xp, coins) { const nt = STORY[stage].t !== STORY[G.stage].t; G.stage = stage; reward(xp, coins); if (nt && stage !== 11 && stage < LASTSTAGE) banner(STORY[stage].t, 'New chapter'); changed(); save(); }
 const goalAt = () => tutAt() || aimSpot();
-const aimSpot = () => G.area === over && G.track !== null && G.wps[G.track] ? [G.wps[G.track].x, G.wps[G.track].z] : G.area === over && G.treasure ? [G.treasure.x, G.treasure.z] : storyLoot() || (G.focus && G.focus !== 'main' && G.side[G.focus] === 1 ? questSpot(G.focus) : STORY[G.stage].at());
+const aimSpot = () => G.area === over && G.track !== null && G.wps[G.track] ? [G.wps[G.track].x, G.wps[G.track].z] : G.area === over && G.treasure ? [G.treasure.x, G.treasure.z] : storyLoot() || (G.focus && G.focus !== 'main' && G.side[G.focus] === 1 ? questSpot(G.focus) : G.focus === 'none' ? null : STORY[G.stage].at());
 const storyLoot = () => { const l = loot.find(o => o.area === G.area && o.id && ITEMS[o.id].quest); return l && [l.x, l.z]; };
 const onWay = () => G.area === over && G.track !== null && !!G.wps[G.track];
 
@@ -339,9 +339,9 @@ function makeTick() {
   if (m.wait === 0) { const x = RECIPES[m.st].list[m.i]; if (L(x.skill) < x.lvl || !Object.entries(x.need).every(([k, q]) => count(k) >= q)) { if (m.n) log('You have run out of materials.'); P.make = null; return; } m.wait = makeTime(m.st, x); const [how, tl] = MAKEPOSE[m.st] || ['craft']; if (!tl) handsFree(); else if (P.tool !== tl) dressHero(tl); P.job = { act: how, t: 0, dur: m.wait * TICK, loops: 2, at: 2, fn() { } }; }
 }
 function updateHero(dt) { // every frame: timers, health, and the picture
-  const s = stats(); P.hurtT += dt; for (const k in G.cd) if (G.cd[k] > 0) G.cd[k] -= dt; for (const k in G.buff) if (G.buff[k] > 0) { G.buff[k] -= dt; if (G.buff[k] <= 0) { log(`Your ${ITEMS[BUFFS[k][1]].name.toLowerCase()} has worn off.`); changed(); } }
-  if (hasFx('mend') && !P.dead) G.hp = Math.min(s.max, G.hp + s.max * .006 * dt);
-  if (buffed('regen') && !P.dead) G.hp = Math.min(s.max, G.hp + s.max * .014 * dt);
+  const s = stats(); P.hurtT += dt; for (const k in G.cd) if (G.cd[k] > 0) G.cd[k] -= dt; for (const k in G.buff) if (G.buff[k] > 0) { G.buff[k] -= dt; if (G.buff[k] <= 0) { log(`${BUFFS[k][0]} has worn off.`); changed(); } }
+  overTick(dt); if (hasFx('mend') && !P.dead && G.hp < s.max) G.hp = Math.min(s.max, G.hp + s.max * .006 * dt);
+  if (buffed('regen') && !P.dead && G.hp < s.max) G.hp = Math.min(s.max, G.hp + s.max * .014 * dt);
   if (G.pray.length) { G.faith -= dt * G.pray.reduce((n, id) => n + PRAY[id].cost, 0) * (hasFx('calm') ? .067 : .1); if (praying('mend') && G.hp < s.max && !P.dead) G.hp = Math.min(s.max, G.hp + s.max * .012 * dt); if (praying('mend2') && G.hp < s.max && !P.dead) G.hp = Math.min(s.max, G.hp + s.max * .024 * dt); if (G.faith <= 0) { G.faith = 0; G.pray = []; sfx('unpray'); log('You are out of prayer points. Pray at a shrine, bury bones or drink a prayer potion.', '#ffb08f'); changed(); } }
   let moving = 0, act = -1, verb; const running = !!P.ran && G.run;
   if (P.dead) { P.dead = Math.min(.7, P.dead + dt); P.steps = null; }
