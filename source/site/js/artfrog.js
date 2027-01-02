@@ -1,6 +1,6 @@
 // Frogfolk: the mirelings of the marsh, the toads of Glowcap Isle and Gulp, their chief. They stand on two legs, wear clothes and carry weapons.
 // They go through mobBody in artmob.js, so they share the movements of the people and the other monsters with two legs.
-const FROGS = { // tall: how high the shape is, h: how high it stands in the game, hits: how it strikes, two: where the other hand goes, hold: which of the two-handed ways it moves
+const FROGS = { // tall: how high the shape is, h: how high it stands in the game, hits: how it strikes, two and hold: which of the two-handed ways the pole moves. Only one hand holds it (one: 1 below): the other arm would go through the belly
   mireling: { d: 'mire', h: 1.55, hits: ['smash'], two: -.34, hold: 'frogstab', wide: .1 },
   glowtoad: { d: 'toad', h: 1.75, hits: ['smash', 'slash'], two: -.34, hold: 'frogstaff', wide: .16 },
   gulp: { d: 'gulp', h: 2.75, hits: ['smash'], wide: .2, tilt: .5, crown: [0, .285, .005, 1.25] }
@@ -15,7 +15,7 @@ for (const [k, D] of Object.entries(FROGDATA)) { // their joints: turned like th
 }
 if (typeof MV2 === 'object') { // the two-handed ways of holding, moved forward a little to make room for a belly
   const on = (w, x, z) => ({ rest: [[w.rest[0][0] + x, w.rest[0][1], w.rest[0][2] + z], ...w.rest.slice(1)], ready: [[w.ready[0][0] + x, w.ready[0][1], w.ready[0][2] + z], ...w.ready.slice(1)], hits: w.hits.map(h => h.map(([t, p, ...l]) => [t, [p[0] + x, p[1], p[2] + z], ...l])) });
-  MV2.frogstab = { ...on(MV2.stab, -.04, .07), rest: [[-.27, -.24, .24], [.05, .99, .15], [.2, -.2, 1]] }; MV2.frogstaff = { ...on(MV2.pole, -.04, .09), rest: [[-.285, -.24, .26], [.05, .99, .10], [1, 0, .2]] };
+  MV2.frogstab = { one: 1, ...on(MV2.stab, -.04, .07), rest: [[-.27, -.24, .24], [.05, .99, .15], [.2, -.2, 1]] }; MV2.frogstaff = { one: 1, ...on(MV2.pole, -.04, .09), rest: [[-.285, -.24, .26], [.05, .99, .10], [1, 0, .2]] };
 }
 function frogHeld(k, o, S) { const D = FROGDATA[k].held, g = new THREE.Group(), me = new THREE.Mesh(artGeo(D.mesh), frogMat(k + '_held')); me.castShadow = true; me.scale.setScalar(S); me.rotation.z = o.tilt || 0; g.add(me); if (o.hold && typeof MV2 === 'object') { MV2OF[o.hold] = o.hold; g.userData.k = o.hold; g.userData.two = o.two * S; } return g; }
 for (const k in FROGS) if (MOBS[k]) { const f = MOBS[k].make, o = FROGS[k], b = 'Frog' + o.d; mobWide[b] = o.wide; MOBS[k].make = () => { const old = f(); return mobQuiet(() => {

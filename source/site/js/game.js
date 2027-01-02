@@ -88,7 +88,7 @@ const bonus = k => Object.values(G.gear).reduce((s, g) => s + (g?.bonus[k] || 0)
 const ammo = () => SHOT ? SHOT.a : ['dawnarrow', 'voidarrow', 'cometarrow', 'obsidianarrow', 'stararrow', 'cobaltarrow', 'steelarrow', 'arrow'].find(k => count(k)), spell = () => { if (SHOT?.sp) return SHOT.sp; const s = SPELLS[G.spell]; return s && L('magic') >= s.lvl && (!s.q || won(s.q)) && hasRunes(s.runes) ? s : SPELLS[0]; };
 const hasFx = k => Object.values(G.gear).some(g => g?.q && UNIQ[g.q].fx === k), NORM = { melee: .95, arch: 1.1, magic: 1.3 };
 function stats() {
-  const w = SHOT ? SHOT.w : G.gear.weapon, K = w ? KIND[w.kind] : null, style = K ? K.style : 'melee', worn = Object.values(G.gear).filter(Boolean), b = worn.reduce((n, g) => n + (g.boost?.[0] === style ? g.boost[1] : 0), 0), spd = K ? K.spd : 1, fs = styleFx(style); let skill, acc;
+  const w = SHOT ? SHOT.w : G.gear.weapon, K = w ? KIND[w.kind] : null, style = K ? K.style : 'melee', worn = Object.values(G.gear).filter(Boolean), b = worn.reduce((n, g) => n + (g.boost?.[0] === style ? g.boost[1] : 0), 0), spd = K ? K.spd : 1, fs = styleFx(); let skill, acc;
   if (style === 'melee') { skill = .5 * (L('str') - 1 + (fs.str || 0)); acc = L('atk'); } else if (style === 'arch') { skill = (ITEMS[ammo()]?.dmg || 0) + .55 * (L('arch') - 1); acc = L('arch'); } else { skill = spell().dmg + .55 * (L('magic') - 1); acc = L('magic'); }
   const tk = K ? K.ticks : 4, d = (w?.dmg || 2) + skill * (K ? spd / NORM[style] : 1); // your skill counts the same with a fast weapon as with a slow one
   const dmg = d * tk * .6 / spd * (style === 'arch' ? .9 : 1) * (1 + (bonus('power') + b) / 100) * (buffed('titan') ? 1.38 : buffed('fury') ? 1.3 : buffed('might') ? 1.2 : 1) * (style === 'arch' && buffed('eagle') || style === 'magic' && buffed('sage') ? 1.18 : 1) * (praying('lamp') ? 1.32 : praying('power3') ? 1.26 : praying('dawn') ? 1.22 : praying('power2') ? 1.15 : praying({ melee: 'str1', arch: 'eye1', magic: 'mind1' }[style]) ? (style === 'melee' ? 1.08 : 1.1) : 1), arm_ = worn.reduce((n, g) => n + (g.def || 0), 0), other = bonus('armour') + (fs.def || 0) * 2, defs = {}; for (const h of ['melee', 'arch', 'magic']) defs[h] = Math.round(worn.reduce((n, g) => n + (g.def || 0) * MATCH[clothOf(g)][h], 0) + other + (h === 'magic' ? L('def') * .2 + L('magic') * .4 : L('def') * .6));
@@ -99,7 +99,7 @@ const AXESP = { rusty: .9, iron: 1, steel: 1.2, barrow: 1.35, cobalt: 1.42, star
 function toolFor(act) { let best = null; const l = L(ACTSKILL[act]), see = o => { if (!best || o.sp > best.sp) best = o; }; for (const s of G.bag) { const t = s.id && TOOLS[s.id]; if (t?.act === act && t.lvl <= l) see(t); if (act === 'chop' && s.gear?.kind === 'axe') see({ k: 'axe', t: s.gear.tier, sp: AXESP[s.gear.tier] }); } const w = G.gear.weapon; if (act === 'chop' && w?.kind === 'axe') see({ k: 'axe', t: w.tier, sp: AXESP[w.tier] }); return best; }
 function noTool(act) { const low = G.bag.some(s => TOOLS[s.id]?.act === act); log(low ? 'Your skill is too low for the tool you carry.' : `You need ${TOOLFOR[act]} in your bag${act === 'chop' ? ', or an axe,' : ''} to do that. ${{ chop: 'Bram and Odo sell them.', mine: 'Bram sells them.', fish: 'Odo sells them.', dig: 'Bram and Gretta sell them.' }[act]}`, '#ffb08f'); }
 function handsFree() { if (P.tool !== 'none') { dressHero(); hold(P.m, 'grip', null); hold(P.m, 'off', null); P.tool = 'none'; } }
-function dressHero(tool, tier = 'iron') {
+function dressHero(tool, tier = 'iron') { moveSwitch();
   const w = G.gear.weapon; hold(P.m, 'grip', tool ? GEAR[tool](tier) : w ? GEAR[w.kind](lookOf(w)) : null); const a = G.gear.armour;
   hold(P.m, 'off', G.gear.shield && !tool ? GEAR.shield(lookOf(G.gear.shield)) : null); wearBody(P.m, a && { kind: a.kind, tier: lookOf(a) }); wearHelm(P.m, lookOf(G.gear.helm)); wearLegs(P.m, G.gear.legs); wearBoots(P.m, G.gear.boots); P.tool = tool || null; const f = lookOf(G.gear.helm) + '/' + (a ? a.kind + lookOf(a) : ''); if (G.started && f !== P.faceSig) { P.faceSig = f; setTimeout(faceShot, 50); }
 }
@@ -248,7 +248,7 @@ const holyX = () => G.area === homeA ? altarX() : ents.here.some(e => (e.name ==
 function hitBack(from) { if (G.cs.ar && !dozing() && !P.goal && !P.dead && !P.path.length && !keysMove() && from?.type === 'mob' && !from.dead) { P.goal = { e: from }; P.cool = Math.max(P.cool, Math.ceil(stats().ticks / 2)); } }
 // experience for damage: trains whatever you are fighting with
 const xpFor = l => 3.8 * HPU * HITK / (1 + l / 38); // experience for each point of damage: high level heroes hit far harder, so each point counts for less
-function train(real, l = 1) { const s = stats(), f = xpFor(l), x = real * f; if (s.style === 'arch') { const f2 = G.cs.r === 'long' ? .5 : 1; addSkill('arch', x * f2); if (f2 < 1) addSkill('def', x * .5); } else if (s.style === 'magic') { const f2 = G.cs.m === 'dfn' ? .5 : 1; addSkill('magic', x * f2 + spell().lvl * .5); if (f2 < 1) addSkill('def', x * .5); } else if (G.style === 'all') ['atk', 'str', 'def'].forEach(k => addSkill(k, x * .5)); else addSkill(G.style, x); addSkill('hp', x * .42); }
+function train(real, l = 1) { const x = real * xpFor(l), r = moveNow(); for (const [k, p] of Object.entries(trainOf(r[2]))) addSkill(k, x * p); if (stats().style === 'magic') addSkill('magic', spell().lvl * .5); addSkill('hp', x * .42); }
 const calmDown = e => { if (e.type === 'mob' && e.state === 'fight') { e.state = 'back'; e.act = -1; e.path = []; } }, faithMax = () => 10 + 2 * L('devo');
 const PRAY = Object.fromEntries(PRAYERS.map(p => [p.id, p])), GUARDS = { melee: 'melee', arch: 'arrow', magic: 'spell' };
 const guardMult = (how, from) => { if (!how || !praying(GUARDS[how])) return 1; burst(P.x, P.y + 1.2, P.z, PRAY[GUARDS[how]].c, 6, 2.5); return from?.d?.boss ? L('devo') >= 80 ? .4 : .5 : 0; };
@@ -270,7 +270,7 @@ function quickPray() {
 function skill(n) {
   if (P.dead || G.paused || !G.started || P.vault) return; if (n === 4) return quickPotion(); if (n === 5) return quickPray();
   if (n === 1) { if (G.cd[1] > 0) return; G.cd[1] = .3; return armSpec(); }
-  if (n === 2) { const l = STYLES[stats().style], i = l.indexOf(styleRow(stats().style)); return setStyle(l[(i + 1) % l.length][0]); }
+  if (n === 2) return nextMove();
   if (n === 3) { G.cs.ar = G.cs.ar ? 0 : 1; sfx('step'); log(G.cs.ar ? 'You fight back by yourself again.' : 'You no longer fight back by yourself.'); return changed(); }
 }
 const nearestMob = r => ents.here.filter(e => e.type === 'mob' && !e.dead).map(e => [Math.hypot(e.x - P.x, e.z - P.z), e]).filter(a => a[0] < r).sort((a, b) => a[0] - b[0])[0]?.[1];
@@ -378,7 +378,7 @@ function updateHero(dt) { // every frame: timers, health, and the picture
   if (P.spinT > 0) { P.spinT -= dt; P.m.root.rotation.y += (.5 - P.spinT) * 25; }
   if (P.vault?.pose) { act = P.vault.cyc ? P.vault.t * P.vault.dur * P.vault.cyc % 1 : clamp(P.vault.t, 0, .99); verb = P.vault.pose; } else if (P.vault?.h) { act = clamp(P.vault.t, 0, .99); verb = 'leap'; } else if (P.telT > 0 && act < 0) { P.telT -= dt; act = clamp(1 - P.telT / P.telD, 0, .99); verb = 'spell'; }
   { const e = P.goal?.e, f = P.job?.act === 'fish' && e?.type === 'node'; if (f && P.m.verb === 'fish') fishLine(P, P.m, e.x, WATER, e.z, G.time); else fishLine(P, P.m); }
-  animate(P.m, { move: P.move, act, verb, dead: P.dead, guard: !!nearFight, rate: running ? buffed('speed') ? 1.4 : 1.16 : .84, tip: 1 }, G.time, dt);
+  P.m.how = { stab: 'stab', crush: 'smash' }[G.gear.weapon && offSide(moveNow()[1]) < 1 ? moveNow()[1] : '']; animate(P.m, { move: P.move, act, verb, dead: P.dead, guard: !!nearFight, rate: running ? buffed('speed') ? 1.4 : 1.16 : .84, tip: 1 }, G.time, dt);
   if (P.ride && rideM) sit(P.m, rideM, P.ride, P.x, P.y, P.z, P.rot, moving ? 1 : 0, dt); else if (P.sat) unseat(P.m); P.sat = !!P.ride;
   if (moving && running && !P.vault && !P.ride) { G.energy = Math.max(0, G.energy - (hasFx('tireless') || perk('agil', 99) ? 0 : dt * (perk('agil', 50) ? .76 : perk('agil', 25) ? .86 : .95)) * (townHas('roads') ? .8 : 1) * (1 - Math.min(60, bonus('swift')) / 100) * (1 - L('agil') * .006) * (praying('swift') ? .5 : 1) * (buffed('speed') ? .6 : 1)); if (!G.energy) { G.run = false; log('You are out of breath. You will walk until you switch running back on.', '#ffb08f'); changed(); } } else if (!P.dead) G.energy = Math.min(100, G.energy + dt * (moving ? .9 : 2.2) * (perk('agil', 75) ? 2 : 1) * (runnerOn() ? 1.5 : 1) * (1 + L('agil') * .012) * (nearCosy() ? 3 : 1));
   if (moving) { P.stepT = (P.stepT || 0) - dt; if (P.stepT < 0) { P.stepT = running ? .26 : .38; sfx('step'); } }

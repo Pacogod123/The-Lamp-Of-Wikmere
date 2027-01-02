@@ -1,12 +1,37 @@
 // Fighting rules: hit chance, how hard things hit, fighting styles, special attacks, who may join a fight, and the numbers you see.
 Object.assign(G, { cs: { r: 'rapid', m: 'std', ar: 1, sp: 100 } }); // saved: archery style, magic style, fight back by itself, special energy
-const STYLES = { // [id, name, what it does]
-  melee: [['atk', 'Accurate', 'You hit more often. Trains Attack', { acc: 3 }], ['str', 'Fierce', 'You hit harder. Trains Strength', { str: 3 }], ['def', 'Guarded', 'You are hit less often. Trains Defence', { def: 3 }], ['all', 'Balanced', 'A little of each. Trains all three', { acc: 1, str: 1, def: 1 }]],
-  arch: [['acc', 'Accurate', 'You hit more often. Trains Archery', { acc: 3 }], ['rapid', 'Rapid', 'You shoot one tick faster. Trains Archery', { fast: 1 }], ['long', 'Long shot', 'You reach 2 steps further, up to 10. Trains Archery and Defence', { far: 2, def: 3 }]],
-  magic: [['std', 'Focused', 'Trains Magic', { acc: 2 }], ['dfn', 'Guarded', 'You are hit less often. Trains Magic and Defence', { def: 3 }]]
+const MODES = { // what each way of fighting trains, and how much of the xp goes where; fx: what it does for you while you fight
+  atk: { t: { atk: 1 }, fx: { acc: 3 }, d: 'You hit more often' }, str: { t: { str: 1 }, fx: { str: 3 }, d: 'You hit harder' }, def: { t: { def: 1 }, fx: { def: 3 }, d: 'You are hit less often' }, all: { t: { atk: 1 / 3, str: 1 / 3, def: 1 / 3 }, fx: { acc: 1, str: 1, def: 1 }, d: 'A little of each' },
+  acc: { t: { arch: 1 }, fx: { acc: 3 }, d: 'You hit more often' }, rapid: { t: { arch: 1 }, fx: { fast: 1 }, d: 'You shoot one tick faster' }, long: { t: { arch: .5, def: .5 }, fx: { far: 2, def: 3 }, d: 'You reach 2 steps further, up to 10, and are hit less often' },
+  std: { t: { magic: 1 }, fx: { acc: 2 }, d: 'You hit more often' }, dfn: { t: { magic: .5, def: .5 }, fx: { def: 3 }, d: 'You are hit less often' }
 };
-const styleNow = s => s === 'melee' ? G.style : s === 'arch' ? G.cs.r : G.cs.m, styleRow = s => STYLES[s].find(r => r[0] === styleNow(s)) || STYLES[s][0], styleFx = s => styleRow(s)[3];
-function setStyle(k) { const s = stats().style; if (!STYLES[s].some(r => r[0] === k)) return; if (s === 'melee') G.style = k; else if (s === 'arch') G.cs.r = k; else G.cs.m = k; const r = styleRow(s); log(`Fighting style: ${r[1]}. ${r[2]}.`); sfx('step'); changed(); }
+const SHOOT = [['Accurate', 'arrow', 'acc'], ['Rapid', 'arrow', 'rapid'], ['Long shot', 'arrow', 'long']], CASTING = [['Focused', '', 'std'], ['Guarded', '', 'dfn']];
+const MOVES = { // every kind of weapon has its own: [name, how it hurts, mode]. The first one of a mode is its usual one
+  none: [['Punch', 'crush', 'atk'], ['Kick', 'crush', 'str'], ['Brawl', 'crush', 'all'], ['Block', 'crush', 'def']],
+  sword: [['Chop', 'slash', 'atk'], ['Slash', 'slash', 'str'], ['Lunge', 'stab', 'all'], ['Block', 'slash', 'def']],
+  dagger: [['Stab', 'stab', 'atk'], ['Lunge', 'stab', 'str'], ['Slash', 'slash', 'str'], ['Feint', 'stab', 'all'], ['Block', 'stab', 'def']],
+  rapier: [['Stab', 'stab', 'atk'], ['Lunge', 'stab', 'str'], ['Flourish', 'slash', 'all'], ['Parry', 'stab', 'def']],
+  katana: [['Cut', 'slash', 'atk'], ['Slice', 'slash', 'str'], ['Thrust', 'stab', 'all'], ['Parry', 'slash', 'def']],
+  axe: [['Chop', 'slash', 'atk'], ['Hack', 'slash', 'str'], ['Smash', 'crush', 'str'], ['Swing', 'slash', 'all'], ['Block', 'slash', 'def']],
+  mace: [['Pound', 'crush', 'atk'], ['Pummel', 'crush', 'str'], ['Spike', 'stab', 'all'], ['Block', 'crush', 'def']],
+  hammer: [['Pound', 'crush', 'atk'], ['Pummel', 'crush', 'str'], ['Swing', 'crush', 'all'], ['Block', 'crush', 'def']],
+  spear: [['Lunge', 'stab', 'atk'], ['Thrust', 'stab', 'str'], ['Swipe', 'slash', 'all'], ['Block', 'stab', 'def']],
+  halberd: [['Jab', 'stab', 'atk'], ['Drive', 'stab', 'str'], ['Swipe', 'slash', 'str'], ['Sweep', 'slash', 'all'], ['Fend', 'stab', 'def']],
+  greatsword: [['Chop', 'slash', 'atk'], ['Slash', 'slash', 'str'], ['Smash', 'crush', 'str'], ['Sweep', 'slash', 'all'], ['Block', 'slash', 'def']],
+  greataxe: [['Chop', 'slash', 'atk'], ['Hack', 'slash', 'str'], ['Smash', 'crush', 'str'], ['Swing', 'slash', 'all'], ['Block', 'slash', 'def']],
+  scythe: [['Reap', 'slash', 'atk'], ['Chop', 'slash', 'str'], ['Jab', 'crush', 'str'], ['Sweep', 'slash', 'all'], ['Block', 'slash', 'def']],
+  bow: SHOOT, crossbow: SHOOT, staff: CASTING, wand: CASTING
+};
+const moveKind = () => (SHOT ? SHOT.w : G.gear.weapon)?.kind || 'none', movesOf = k => MOVES[k] || (KIND[k]?.style === 'arch' ? SHOOT : KIND[k]?.style === 'magic' ? CASTING : MOVES.sword), fightWay = k => KIND[k]?.style || 'melee';
+const modeNow = k => { const w = fightWay(k); return w === 'melee' ? G.style : w === 'arch' ? G.cs.r : G.cs.m; }, setMode = (k, m) => { const w = fightWay(k); if (w === 'melee') G.style = m; else if (w === 'arch') G.cs.r = m; else G.cs.m = m; };
+function moveNow(k = moveKind()) { const l = movesOf(k), m = modeNow(k), i = G.cs.w?.[k]; return l[i]?.[2] === m ? l[i] : l.find(r => r[2] === m) || l[0]; } // the mode you chose, and of two with the same mode the one you used last
+const styleNow = () => moveNow()[2], styleFx = () => MODES[moveNow()[2]].fx, trainOf = m => MODES[m].t;
+const trainSay = m => { const l = Object.keys(trainOf(m)).map(k => SKILLS[k].n); return 'Trains ' + (l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]); };
+function setMove(i) { const k = G.gear.weapon?.kind || 'none', r = movesOf(k)[i]; if (!r) return; (G.cs.w ||= {})[k] = i; setMode(k, r[2]); log(`${r[0]}: ${trainSay(r[2])}. ${MODES[r[2]].d}.`); sfx('step'); changed(); }
+function nextMove() { const k = G.gear.weapon?.kind || 'none', l = movesOf(k); setMove((l.indexOf(moveNow(k)) + 1) % l.length); }
+const offSide = h => { const w = (SHOT ? SHOT.w : G.gear.weapon)?.kind; return w && fightWay(w) === 'melee' && KINDHURT[w] !== h && moveNow(w)[1] === h ? .95 : 1; }; // the side of a weapon it was not made for hits a little softer
+let moveWas; // each kind of weapon remembers how you last used it, but taking up another one never makes you train Defence unless you did already
+function moveSwitch() { const k = G.gear.weapon?.kind || 'none', was = moveWas; moveWas = k; if (was === undefined || was === k || !G.started) return; const l = movesOf(k), i = G.cs.w?.[k], old = modeNow(k); if (l[i] && !(l[i][2] === 'def' && old !== 'def')) setMode(k, l[i][2]); const r = moveNow(k); if (fightWay(was) !== fightWay(k) || r[2] !== old) log(`${k === 'none' ? 'Bare hands' : SLOTS.weapon + ': ' + KIND[k].n}. ${r[0]}: ${trainSay(r[2])}.`); }
 
 // ---------- special attacks: every kind of weapon has its own. Energy comes back by itself ----------
 const SPECS = {
@@ -76,10 +101,10 @@ function drawCombat() {
   const s = stats(), sp = specNow(), K = G.gear.weapon, pc = v => Math.round(v * 100) + '%', t = P.goal?.e?.type === 'mob' && !P.goal.e.dead ? P.goal.e : null, STN = { melee: 'Up close', arch: 'Arrows', magic: 'Magic' };
   body(`<div class="cbt"><section><h3>${K ? esc(K.name) : 'Bare hands'}</h3><dl class="sum"><dt>Combat level</dt><dd>${combatLvl()}</dd><dt>Highest hit</dt><dd>${s.maxHit}</dd><dt>Attacks every</dt><dd>${s.ticks} ticks (${(s.ticks * TICK).toFixed(1)} s)</dd><dt>Accuracy</dt><dd>${Math.round(s.acc + s.accB)}</dd></dl>${t ? `<p class="gap">Against ${esc(t.name)} you hit ${pc(hitOdds(t, s))} of the time.</p>` : ''}</section>
   <section><h3>How often normal hits land on you</h3><dl class="sum">${['melee', 'arch', 'magic'].map(k => `<dt>${STN[k]}</dt><dd>${pc(hurtOdds(k, s))}</dd>`).join('')}</dl><p class="gap"><small>Metal is best against blades and arrows. Leather and robes are better against magic.</small></p></section></div>
-  <h3>Fighting style <small>(2 switches)</small></h3><div class="opts sty">${STYLES[s.style].map(([k, n, d]) => `<button data-fs="${k}" aria-pressed="${styleRow(s.style)[0] === k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
+  <h3>How you fight <small>(2 switches)</small></h3><div class="opts sty">${movesOf(K?.kind || 'none').map((r, i) => { const on = r === moveNow(), m = MODES[r[2]], tr = Object.entries(m.t), f = t && r[1] ? foeMult(t.kind, r[1]) : 1; return `<button data-fs="${i}" aria-pressed="${on}"><span class="stn"><b>${r[0]}</b>${r[1] ? `<i class="${f > 1 ? 'up' : f < 1 ? 'down' : ''}">${HURT[r[1]][0]}</i>` : ''}</span><span class="stt">${tr.map(([q]) => `<img src="${ICON[SICON[q]]}" alt="">`).join('')}<em>${trainSay(r[2])}</em></span><small>${m.d}. ${tr.length > 1 ? (tr.length > 2 ? 'The xp is split in three' : 'Half the xp each') : 'All the xp goes here'}.</small></button>`; }).join('')}</div><p class="gap"><small>Health grows with every one of them. ${s.style === 'melee' ? 'Slash, stab or crush counts against what a monster is weak to. A weapon hits a little softer with a side it was not made for.' : s.style === 'arch' ? 'Each kind of bow remembers what you chose.' : 'The spell decides the kind of damage.'}</small></p>
   <h3>Special attack <small>(1)</small></h3><div class="opts one"><button id="cbSp" aria-pressed="${!!P.spec}"><b>${sp.n}: ${sp.c}% energy</b><small>${sp.d}. You have ${Math.floor(G.cs.sp)}%. It fills by 10% every 30 seconds.</small></button></div>
   <h3>Fighting back <small>(3)</small></h3><div class="opts one"><button id="cbAr" aria-pressed="${!!G.cs.ar}"><b>${G.cs.ar ? 'On' : 'Off'}</b><small>${G.cs.ar ? 'You hit back by yourself when something attacks you.' : 'You only fight what you click.'}</small></button></div>
   ${s.style === 'arch' ? `<p class="gap">${ammo() ? `You are using ${ITEMS[ammo()].name.toLowerCase()}s (${count(ammo()).toLocaleString()} left).` : 'You have no arrows.'}</p>` : ''}<h3>Your spell</h3><div class="opts one"><button data-openp="magic"><b>${SPELLS[G.spell]?.n || 'Spark'}</b><small>${s.style === 'magic' ? spell() === SPELLS[G.spell] ? 'This is what your staff casts.' : `You are casting ${spell().n} instead, because you are out of runes.` : 'Hold a staff or a wand to use it.'} Click to open the spell book (Z)</small></button></div>
   <h3>Mega rares</h3><p>Each big boss can drop one special item. The chance is the same on every kill.</p><ul class="mega">${Object.entries(UNIQ).filter(([, u]) => !u.bind).map(([id, u]) => { const n = G.rares[id] || 0; return `<li class="${n ? 'got' : ''}"><img src="${ICON[u.kind + 'q_' + id]}" alt=""><div><b>${u.n}</b><p>${FX[u.fx]}</p><small>${MOBS[u.boss].name}, level ${MOBS[u.boss].lvl}. ${G.kills[u.boss] || 0} defeated${n ? `, found ${n}` : u.raid ? '. From the chest at the end of the Vault of Echoes' : `. Chance now: 1 in ${Math.round(1 / rareChance(u.boss))}`}</small></div></li>`; }).join('')}</ul>`);
-  $('pb').querySelectorAll('[data-fs]').forEach(b => { b.onclick = () => act(() => setStyle(b.dataset.fs)); }); $('cbSp').onclick = () => act(armSpec); $('cbAr').onclick = () => act(() => skill(3));
+  $('pb').querySelectorAll('[data-fs]').forEach(b => { b.onclick = () => act(() => setMove(+b.dataset.fs)); }); $('cbSp').onclick = () => act(armSpec); $('cbAr').onclick = () => act(() => skill(3));
 }

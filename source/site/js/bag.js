@@ -26,6 +26,8 @@ function sortItems(l, big = l === G.bank) { // tools, then food and potions, the
 }
 function swapItems(l, i, j) { if (i === j || !l[i]) return; if (l[j]) [l[i], l[j]] = [l[j], l[i]]; else l.push(...l.splice(i, 1)); sfx('step'); changed(); }
 
+function slipItem(l, i, j) { if (i === j || !l[i]) return; l.splice(Math.min(j, l.length - 1), 0, ...l.splice(i, 1)); sfx('step'); changed(); } // it takes that place, and the others move along
+
 // ---------- opening and closing ----------
 function panelBag(id) { // called whenever a window opens or closes
   opened = STATIONS.includes(id) ? [P.x, P.z, G.area] : null; hideTip();
@@ -59,7 +61,7 @@ function dragEnd(e) {
   const D = dragI; dragI = null; $('ghost').hidden = true; if (!D?.on) return; noClick = true; setTimeout(() => { noClick = false; }, 0); if (e.type !== 'pointerup') return;
   const at = document.elementFromPoint(e.clientX, e.clientY); if (!at) return; const slot = at.closest('[data-bag],[data-bank],[data-worn]'), d = slot?.dataset || {}, inBag = at.closest('#bagw'), inPanel = at.closest('#panel');
   if (D.k === 'bag') { const i = G.bag.indexOf(D.s); if (i < 0) return;
-    if (d.bag !== undefined) G.bag[+d.bag]?.id === 'runepouch' && D.s.id && isRune(D.s.id) ? pouchPut(D.s.id) : potOf(D.s.id) && potOf(D.s.id) === potOf(G.bag[+d.bag]?.id) && G.bag[+d.bag].id !== D.s.id ? decant(potOf(D.s.id)) : swapItems(G.bag, i, +d.bag); else if (at.closest('.doll')) { if (D.s.gear) act(() => { const k = G.bag.indexOf(D.s); if (k >= 0) useSlot(k); }); }
+    if (d.bag !== undefined) G.bag[+d.bag]?.id === 'runepouch' && D.s.id && isRune(D.s.id) ? pouchPut(D.s.id) : potOf(D.s.id) && potOf(D.s.id) === potOf(G.bag[+d.bag]?.id) && G.bag[+d.bag].id !== D.s.id ? decant(potOf(D.s.id)) : slipItem(G.bag, i, +d.bag); else if (at.closest('.doll')) { if (D.s.gear) act(() => { const k = G.bag.indexOf(D.s); if (k >= 0) useSlot(k); }); }
     else if (inPanel && openPanel === 'bank') { const t = at.closest('[data-bt]'); if (t && +t.dataset.bt >= 0) bk.tab = +t.dataset.bt; store(i, 0); } else if (inPanel && WITHBAG[openPanel]) bagClick(i, e); else if (at === canvas) { if (D.s.id && ITEMS[D.s.id].quest) return log('You need that for your story. It stays in your bag.'); if (bound(D.s)) return log('That is special. Right-click it if you really want to drop it.'); act(() => { const k = G.bag.indexOf(D.s); if (k >= 0) dropSlot(k); }); } }
   if (D.k === 'bank') { const i = G.bank.indexOf(D.s); if (i < 0) return; const tb = at.closest('[data-bt],#bkNew'); if (inBag) fetchBank(i, bk.n); else if (tb) { const t = tb.id ? newTab() : +tb.dataset.bt; if (t >= 0 && !(tb.id && !t)) toTab(D.s, t); } else if (d.bank !== undefined) { const o = G.bank[+d.bank], a = tabOf(D.s), b = o && tabOf(o); if (o && a !== b) { if (b) D.s.t = b; else delete D.s.t; } swapItems(G.bank, i, +d.bank); } }
   if (D.k === 'worn' && inBag && !at.closest('.doll')) act(() => unequip(D.w));

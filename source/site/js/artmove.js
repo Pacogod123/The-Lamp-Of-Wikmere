@@ -71,7 +71,7 @@ function mvBoth(m, A, it, a, key, dt) {
   const B = BN.spine_03; C.copy(A.Q[B]).multiply(q.copy(A.rig.rot[B]).invert()); x.set(0, 0, 1).applyQuaternion(C); C.slerp(q.setFromAxisAngle(MVT.Y, Math.atan2(x.x, x.z)), A.lean2 = lerp(A.lean2 ?? .8, hit ? .3 : .85, sp)); g.set(w[0], w[1], w[2]).applyQuaternion(C).add(A.P1[B]); h.set(w[3], w[4], w[5]).normalize().applyQuaternion(C); e.set(w[6], w[7], w[8]).applyQuaternion(C); e.addScaledVector(h, -e.dot(h)).normalize();
   if (it.userData.turn) R.setFromRotationMatrix(M.makeBasis(x.crossVectors(h, e), h, e)); else R.setFromRotationMatrix(M.makeBasis(e, h, y.crossVectors(e, h)));
   const F = A.fist; q.copy(R).multiply(C.copy(m.grip.quaternion).invert()); F.quaternion.slerp(q, A.two); p.copy(m.grip.position).multiply(F.scale).applyQuaternion(q).negate().add(g); F.position.lerp(p, A.two);
-  const H0 = h.clone(), G0 = g.clone(); mvArm(A, false, G0, H0, A.two, 0); mvArm(A, true, p.copy(G0).addScaledVector(H0, -two / A.S).clone(), H0, A.two, (two > 0 ? Math.max(0, two - .09) : two + .12) / A.S);
+  const H0 = h.clone(), G0 = g.clone(); mvArm(A, false, G0, H0, A.two, 0); if (!K.one) mvArm(A, true, p.copy(G0).addScaledVector(H0, -two / A.S).clone(), H0, A.two, (two > 0 ? Math.max(0, two - .09) : two + .12) / A.S);
 }
 function artSync(m, a = {}, t = 0, dt = 0) {
   const A = m.art, { bones, rig, Q, fist, left, S } = A, { u, v, w, QP, QA, QB, pA, pB, pP } = MVT, h = rig.loc[0].y, old = p => { mvOld(m, QP); p[0] = m.hips.position.x / S / h; p[1] = 1 + (m.hips.position.y - m.h0) / m.h0; p[2] = m.hips.position.z / S / h; };
