@@ -1,0 +1,71 @@
+// Things worth saving up for: titles, rare mounts, luxuries for your house, projects the whole town pays for, and an auction for one rare thing a day.
+// Projects and the auction are kept by the server (server.js: WORLD). Coins for them come and go as "mail" (admin.js), so they move once and only once.
+const WORLDQ = { fund: {}, top: {}, done: {}, auc: null, last: null, at: 0 }, RICH = { tab: 'auction', say: '', sure: '', give: 10000 };
+const PROJ = { // name, coins, what everybody gets
+  roads: ['Better roads', 1500000, 'Running uses 20% less energy, for everybody.'], boats: ['A fleet of ferries', 3000000, 'Every ferry is free, for everybody.'], library: ['The great library', 6000000, '3% more xp in every skill, for everybody.'],
+  guild: ["The traders' guild", 10000000, 'The market fee is 1.5 points lower, for everybody.'], forge: ['The royal forge', 20000000, 'Making gear stronger costs 20% less, for everybody.']
+};
+const townHas = k => !!WORLDQ.done[k];
+const TITLES = [['', 0], ['the Thrifty', 100000], ['the Generous', 250000], ['the Well Dressed', 500000], ['of the Vale', 1000000], ['the Magnificent', 2500000], ['of the Golden Hand', 5000000], ['the Lampkeeper', 10000000], ['the Richest of All', 25000000]];
+const titleHas = i => !i || !!((G.flags.tt || 0) & 1 << i), myTitle = () => titleHas(G.flags.tn | 0) ? G.flags.tn | 0 : 0, titleOf = k => { const i = Array.isArray(k) ? k[MEMAX.length] : 0; return Number.isInteger(i) && i > 0 && i < TITLES.length ? TITLES[i][0] : ''; };
+const purse = () => G.coins + G.bankCoins, payBoth = c => { if (!(purse() >= c)) return false; const a = Math.min(c, G.coins); G.coins -= a; G.bankCoins -= c - a; return true; };
+const pay = c => { const b = c - G.coins; if (!payBoth(c)) return false; if (b > 0) log(`${coinsT(b)} coins came out of your bank.`, '#ffe08a'); return true; }; // for everything you buy: the coins in your bag first, the rest from the bank
+const purseT = () => `${coinsT(G.coins)} coins${G.bankCoins ? ` and ${coinsT(G.bankCoins)} in the bank` : ''}`;
+
+// ---------- mounts nobody else has ----------
+Object.assign(MOUNTS, {
+  cinder: { n: 'Cinder hound', price: 750000, sp: 6, y: .9, make: () => { const m = saddled(MOBS.ashhound.make(), .36, 0, .5); m.root.scale.multiplyScalar(1.25); return m; } },
+  lynx: { n: 'Snow lynx', price: 2000000, sp: 6, y: .9, make: () => { const m = saddled(MOBS.snowcat.make(), .36, 0, .5); m.root.scale.multiplyScalar(1.3); return m; } },
+  comet: { n: 'Hound of light', price: 6000000, sp: 6, y: .95, make: () => { const m = saddled(MOBS.comethound.make(), .36, 0, .5); m.root.scale.multiplyScalar(1.15); return m; } },
+  night: { n: 'Nightmaw', price: 15000000, sp: 6, y: 1.1, make: () => { const m = saddled(MOBS.nightmaw.make(), .4, 0, .5); m.root.scale.multiplyScalar(.85); return m; } }
+});
+
+// ---------- luxuries for the house: [name, Building level, coins]. Once bought you can put it away and out again for nothing ----------
+const goldMat = () => ART.mat.solidgold ||= new THREE.MeshLambertMaterial({ color: '#f2b93a', emissive: '#6a4208', emissiveIntensity: .55 }), pileOf = n => { const r = rowOf(0, n + 3), l = []; for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * .62; l.push(cyl(.075, .075, .025, 10, i % 4 ? '#f2c14a' : '#ffe08a', Math.sin(a) * d, .05 + (1 - (d / .62) ** 1.4) * .5, Math.cos(a) * d, r() * .8 - .4, 0, r() * .8 - .4)); } return l; };
+const LUXE = { c: {
+  hoard: ['Small pile of gold', 10, 250000, () => mobQuiet(() => group(mesh([...pileOf(150), cone(.6, .52, 18, '#d99f32', 0, .26, 0), gem(.09, '#c8324a', .2, .42, .22), gem(.08, '#5ad8ff', -.24, .36, .2), gem(.08, '#8fd672', .05, .5, -.2)]))) ],
+  fount: ['Indoor fountain', 20, 1000000, () => mobQuiet(() => { const o = PROPS.fountain(); o.scale.setScalar(.42); return o; })],
+  armourg: ['Golden knight', 30, 2000000, () => mobQuiet(() => luxeStatue({ skin: '#f2b93a', hair: null, art: 'knight', top: '#f2b93a', build: 1.2 }, .8))],
+  self: ['Golden statue of yourself', 1, 5000000, () => mobQuiet(() => luxeStatue({ ...meLook(G.me) }, .85))] },
+  w: { sunface: ['Golden mask', 15, 400000, () => mobQuiet(() => group(mesh([ball(.42, '#f2c14a', 0, 2, .08, 0, 0, 0, 1, 1.15, .35), ball(.07, '#2a1b34', -.15, 2.08, .22, 0, 0, 0, 1.4, .6, .5), ball(.07, '#2a1b34', .15, 2.08, .22, 0, 0, 0, 1.4, .6, .5), box(.26, .05, .05, '#2a1b34', 0, 1.82, .2), ...Array.from({ length: 12 }, (_, i) => cone(.07, .34, 4, '#e0a838', Math.sin(i * .5236) * .6, 2 + Math.cos(i * .5236) * .66, .04, 0, 0, -i * .5236))])))] },
+  r: { royal: ['Royal rug', 20, 600000, null] } };
+function luxeStatue(look, s) { const m = humanoid(look); animate(m, { move: 0, act: -1 }, 1.3, .5); m.root.traverse(o => { if (o.isMesh) { o.material = goldMat(); o.castShadow = true; } }); const g = new THREE.Group(); m.root.scale.multiplyScalar(s); m.root.position.y = .3; g.add(m.root, mesh([cyl(.55, .62, .3, 20, '#6b6478', 0, .15)])); return g; }
+RUGC.royal = ['#a07a24', '#5a2468']; for (const t in LUXE) for (const k in LUXE[t]) { const [n, lvl, c, make] = LUXE[t][k]; DECO[t][k] = { n, lvl, need: {}, c }; if (make) DECOMAKE[k] = make; }
+const luxeCost = (k, D) => D.c && !(hm().o || []).includes(k) ? D.c : 0;
+
+// ---------- talking to the server ----------
+function worldHear(m) {
+  const was = { ...WORLDQ.done }; for (const k in PROJ) { WORLDQ.fund[k] = Math.floor(num(m.fund?.[k], 0, 1e12)); WORLDQ.done[k] = m.done?.[k] ? 1 : 0; WORLDQ.top[k] = (Array.isArray(m.top?.[k]) ? m.top[k] : []).slice(0, 5).map(r => [str(r[0], 16), num(r[1], 0, 1e12)]); if (WORLDQ.done[k] && !was[k] && WORLDQ.at && G.started) { banner(PROJ[k][0], 'Finished, thanks to everybody'); log(`${PROJ[k][0]} is finished! ${PROJ[k][2]}`, '#ffe08a'); sfx('quest'); } }
+  const a = m.auc, lot = l => l && (typeof l.q === 'string' && Object.hasOwn(UNIQ, l.q) ? { q: l.q } : typeof l.i === 'string' && Object.hasOwn(ITEMS, l.i) ? { i: l.i, n: Math.floor(num(l.n, 1, 1e6, 1)) } : null); const L1 = a && lot(a.lot); WORLDQ.auc = L1 ? { id: a.id, lot: L1, price: num(a.price, 0, 1e12), next: num(a.next, 1, 1e12), name: str(a.name, 24), me: !!a.name && a.name === (G.name || 'You'), ends: Date.now() + num(a.left, 0, 9e7), n: num(a.n, 0, 1e6) } : null;
+  const l = m.last && lot(m.last.lot); WORLDQ.last = l ? { lot: l, name: str(m.last.name, 24), price: num(m.last.price, 0, 1e12) } : null; WORLDQ.at = Date.now(); RICH.wait = 0; if (openPanel === 'rich') changed();
+}
+{ const f = ONLINE.hear; ONLINE.hear = function (m) { if (m.t === 'world') return worldHear(m); if (m.t === 'worldno') { RICH.say = str(m.why, 160); RICH.wait = 0; changed(); return; } return f.call(this, m); }; }
+const lotName = l => l.q ? UNIQ[l.q].n : `${ITEMS[l.i].name}${l.n > 1 ? ' x' + l.n : ''}`, lotIcon = l => l.q ? gearIcon(makeUnique(l.q)) : ICON[l.i];
+const moneyBusy = () => P.dead || G.paused || (NET.tr && !NET.tr.done) ? 'Finish what you are doing first.' : RICH.wait && Date.now() - RICH.wait < 4000 ? 'One moment...' : ADM.mail.length ? 'One moment...' : '';
+function richSend(m, c) { const b = moneyBusy(); if (b) { RICH.say = b; return; } if (purse() < c) { RICH.say = `You need ${coinsT(c)} coins. You have ${coinsT(purse())}, with your bank.`; return; } RICH.say = ''; RICH.wait = Date.now(); if (ONLINE.use) { if (!ONLINE.tell(m)) { RICH.wait = 0; RICH.say = 'Not connected. Try again in a moment.'; } } else richLocal(m); }
+const LOC = { fund: {}, done: {}, top: {}, auc: null, last: null }; function richLocal(m) { // the copy for trying things out, where there is no server
+  const mail = (k, c, say) => ADM.mail.push({ id: Date.now() + Math.random(), k, coins: c, say }); LOC.auc ||= { id: 1, lot: { q: 'nightlash' }, price: 0, next: 300000, name: '', left: 86400000, n: 0 };
+  if (m?.t === 'fund') { const g = PROJ[m.id][1], a = Math.min(m.n, g - (LOC.fund[m.id] || 0)); LOC.fund[m.id] = (LOC.fund[m.id] || 0) + a; LOC.top[m.id] = [[G.name || 'You', LOC.fund[m.id]]]; if (LOC.fund[m.id] >= g) LOC.done[m.id] = 1; mail('take', a, `You gave ${coinsT(a)} coins to: ${PROJ[m.id][0]}.`); }
+  if (m?.t === 'bid') { const A = LOC.auc; A.price = m.n; A.next = Math.ceil(m.n * 1.05); A.name = G.name || 'You'; A.n++; mail('take', m.n, `Your bid of ${coinsT(m.n)} coins is the highest.`); } worldHear(LOC);
+}
+function richTick() { // ask again when the auction is over, or when nothing was heard for a while
+  if (!G.started) return; const n = Date.now(); if (WORLDQ.at && n - WORLDQ.at < 120000 && !(WORLDQ.auc && n > WORLDQ.auc.ends + 2000 && n - WORLDQ.at > 5000)) return; WORLDQ.at ||= 0; if (n - (RICH.ask || 0) < 5000) return; RICH.ask = n; ONLINE.use ? ONLINE.tell({ t: 'world' }) : richLocal();
+}
+{ const f = insideTick; insideTick = dt => { f(dt); richTick(); if (openPanel === 'rich' && (RICH.clock = (RICH.clock || 0) - dt) < 0) { RICH.clock = 1; const e = $('aucT'); if (e && WORLDQ.auc) e.textContent = aucLeft(); } }; }
+const aucLeft = () => { const s = Math.max(0, Math.round((WORLDQ.auc.ends - Date.now()) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return !s ? 'Ending now' : h ? `${h} h ${m} min left` : m ? `${m} min ${s % 60} s left` : `${s} s left`; };
+
+// ---------- the window ----------
+const richOpen = t => { RICH.tab = t || RICH.tab; RICH.say = ''; RICH.sure = ''; openPanel = null; show('rich'); };
+function richDraw() {
+  const had = { r: $('bidN')?.value, g: $('givN')?.value, f: document.activeElement?.id }, tab = (k, n) => `<button role="tab" aria-selected="${RICH.tab === k}" data-rt="${k}">${n}</button>`; let h = '';
+  if (RICH.tab === 'auction') { const a = WORLDQ.auc, l = WORLDQ.last; h = !a ? '<p class="none">Asking the auctioneer...</p>' : `<p class="gap">One rare thing every day. The highest bid wins. If somebody goes over your bid, you get your coins back at once, also while you are away.</p><div class="slt auc"><img class="slp" src="${lotIcon(a.lot)}" alt=""><div><h3>${esc(lotName(a.lot))}</h3><p>${a.lot.q ? esc(FX[UNIQ[a.lot.q].fx] || KIND[UNIQ[a.lot.q].kind].n) : esc(ITEMS[a.lot.i].desc)}</p><p>${a.price ? `Highest bid: <b>${coinsT(a.price)}</b> by ${a.me ? '<b class="up">you</b>' : `<b>${esc(a.name)}</b>`}` : 'Nobody has bid yet.'}</p><p><small id="aucT">${aucLeft()}</small><small>, ${a.n} bid${a.n === 1 ? '' : 's'}</small></p></div></div>${a.me ? '<p class="up">You have the highest bid.</p>' : `<form id="bidF" class="row"><input id="bidN" autocomplete="off" aria-label="Your bid" value="${coinsT(a.next)}"><button class="big">Bid</button></form><p><small>At least ${coinsT(a.next)} coins. You can also type 500k or 1.2m.</small></p>`}${l ? `<h3>Last time</h3><div class="slr"><img src="${lotIcon(l.lot)}" alt=""><span><b>${esc(lotName(l.lot))}</b><small>${l.name ? `${esc(l.name)} won it for ${coinsT(l.price)} coins` : 'Nobody wanted it'}</small></span></div>` : ''}`; }
+  if (RICH.tab === 'town') h = `<p class="gap">Everybody pays together. When a project is finished, every player gets something from it, for good.</p>${Object.entries(PROJ).map(([k, [n, goal, d]]) => { const f = WORLDQ.fund[k] || 0, done = townHas(k), t = WORLDQ.top[k] || []; return `<div class="slt prj${done ? ' on' : ''}"><div><h3>${n}</h3><p>${d}</p><div class="bar"><u style="width:${Math.min(100, f / goal * 100)}%"></u></div><p><b>${coinsT(f)}</b> of ${coinsT(goal)}${done ? ', <b class="up">finished</b>' : ''}</p>${t.length ? `<p><small>Most generous: ${t.map(([a, b]) => `${esc(a)} (${short(b)})`).join(', ')}</small></p>` : ''}${done ? '' : `<button data-give="${k}">Give coins</button>`}</div></div>`; }).join('')}`;
+  if (RICH.tab === 'titles') h = `<p class="gap">A title stands behind your name for everybody to see.</p>${TITLES.map(([t, c], i) => { const own = titleHas(i), on = myTitle() === i; return `<div class="slr${own ? ' on' : ''}"><span><b>${t ? `${esc(G.name || 'You')} ${t}` : 'No title'}</b>${own ? '' : `<small>${coinsT(c)} coins</small>`}</span><button data-ttl="${i}" ${on || !own && purse() < c ? 'disabled' : ''}>${on ? 'Worn' : own ? 'Wear' : RICH.sure === 't' + i ? 'Sure? Click again' : 'Buy'}</button></div>`; }).join('')}`;
+  body(`<div class="slh one"><span><small>Your coins, with your bank</small><b>${coinsT(purse())}</b></span></div><div class="row tabs" role="tablist">${tab('auction', 'Auction')}${tab('town', 'Town projects')}${tab('titles', 'Titles')}</div>${RICH.say ? `<p class="down" role="status">${esc(RICH.say)}</p>` : ''}${h}`);
+  const pb = $('pb'); pb.querySelectorAll('[data-rt]').forEach(b => { b.onclick = () => richOpen(b.dataset.rt); }); if ($('bidN') && had.f === 'bidN') { $('bidN').value = had.r; $('bidN').focus(); }
+  if ($('bidF')) $('bidF').onsubmit = e => { e.preventDefault(); const n = readAmount($('bidN').value), a = WORLDQ.auc; $('bidN').blur(); if (!a || n < a.next) { RICH.say = a ? `The next bid has to be at least ${coinsT(a.next)} coins.` : ''; return richDraw(); } if (RICH.sure !== 'b' + n) { RICH.sure = 'b' + n; RICH.say = `Bid ${coinsT(n)} coins? Press Bid again to do it.`; richDraw(); $('bidN').value = coinsT(n); return; } RICH.sure = ''; richSend({ t: 'bid', id: a.id, n }, n); richDraw(); };
+  pb.querySelectorAll('[data-give]').forEach(b => { b.onclick = () => { const k = b.dataset.give, r = b.getBoundingClientRect(); askAmount(`Give coins to: ${PROJ[k][0]}`, 'Give', purse(), n => { richSend({ t: 'fund', id: k, n: Math.min(n, PROJ[k][1] - (WORLDQ.fund[k] || 0)) }, Math.min(n, PROJ[k][1] - (WORLDQ.fund[k] || 0))); changed(); }, [r.left, r.top - 90]); }; });
+  pb.querySelectorAll('[data-ttl]').forEach(b => { b.onclick = () => { const i = +b.dataset.ttl; if (!titleHas(i)) { if (RICH.sure !== 't' + i) { RICH.sure = 't' + i; return richDraw(); } if (!payBoth(TITLES[i][1])) return; G.flags.tt = (G.flags.tt || 0) | 1 << i; sfx('quest'); banner(`${G.name || 'You'} ${TITLES[i][0]}`, 'Everybody can see it'); } RICH.sure = ''; G.flags.tn = i; NET.t = 0; sfx('equip'); changed(); save(); richDraw(); }; });
+}
+NARROW.add('rich');
+{ const f = readBoard; readBoard = t => { f(t); const c = $('talkC'); if (!c) return; const b = document.createElement('button'); b.textContent = 'Auction and town projects'; b.onclick = () => { runTalk(null, null); $('talk').hidden = true; richOpen(); }; c.append(b); }; }

@@ -77,7 +77,7 @@ const addThing = (name, verb, area, x, z, r, h, use, o = {}) => add({ type: 'thi
 // ---------- the hero ----------
 const heroLook = { skin: '#e3b08c', hair: '#5a3320', top: '#3f6f78', sleeve: '#e8dcc2', pants: '#5c4a3c', boots: '#4a3022', belt: '#7a4a2c', cape: '#b8473a', scarf: '#b8473a' };
 function makeHero() { const old = P.m; scene.remove(old.root); P.m = humanoid(meLook(G.me)); P.m.phase = old.phase; scene.add(P.m.root); dressHero(); if (P.ride) P.sat = true; }
-function sail(n, x, z, c = 250) { if (G.coins < c) return say(`Come back with ${c} coins and we will talk.`, bye()); G.coins -= c; sfx('coin'); show(null); fade(() => { travel(over, ...over.nearestFree(x, z)); banner(n, 'You step off the boat'); save(); }, `Sailing to ${n}`); return null; }
+function sail(n, x, z, c = 250) { if (purse() < c) return say(`Come back with ${c} coins and we will talk.`, bye()); pay(c); sfx('coin'); show(null); fade(() => { travel(over, ...over.nearestFree(x, z)); banner(n, 'You step off the boat'); save(); }, `Sailing to ${n}`); return null; }
 let SHOT = null; // while an arrow or a spell lands: the weapon, arrow and spell it was sent off with, so changing gear in the meantime changes nothing
 const P = { type: 'hero', x: 0, z: 27, y: 0, r: .45, h: 1.9, rot: Math.PI, path: [], move: 0, m: humanoid(heroLook), goal: null, job: null, steps: null, cool: 0, make: null, dead: 0, hurtT: 99, repath: 0 };
 scene.add(P.m.root);
@@ -220,10 +220,10 @@ function dropRare(e) { // the big one: every boss with a mega rare has its own
   const id = RAREOF[e.kind]; if (!id || e.minion) return; if (Math.random() >= rareChance(e.kind)) { G.dry[e.kind] = (G.dry[e.kind] || 0) + 1; return; }
   G.dry[e.kind] = 0; G.rares[id] = (G.rares[id] || 0) + 1; logAdd('u_' + id); const g = makeUnique(id); dropLoot(e.x, e.z + .5, { gear: g }); burst(e.x, e.y + 2, e.z, UNIQ[id].c, 90, 10); setTimeout(() => { banner(g.name, 'Mega rare drop!'); sfx('quest'); }, 1500); log(`Mega rare drop: ${g.name}!`, RARITY[4].c); NET.found(id);
 }
-const BOSSBACK = 30, timedBoss = e => e.d.boss && !e.minion && !e.d.raid && e.area !== hollow && e.area !== vault; // seconds until a boss stands up again. The guardians of the Hollow and the Vault wait for your next run
+const BOSSBACK = 30, bossBack = k => BTASK[k] && btDone(k) === BTASK[k].length ? BOSSBACK / 2 : BOSSBACK, timedBoss = e => e.d.boss && !e.minion && !e.d.raid && e.area !== hollow && e.area !== vault; // seconds until a boss stands up again. The guardians of the Hollow and the Vault wait for your next run
 function reviveMob(e) { const d = e.d; if (FIGHTS[e.kind]) resetBoss(e); Object.assign(e, { dead: 0, mine: 0, grp: 1, max: d.hp, hp: d.hp, x: e.hx, z: e.hz, state: 'idle', path: [], steps: null, act: -1, half: false }); if (e.back) { e.back = 0; e.calm = G.time + 4; e.wait = 4; if (G.area === e.area && Math.hypot(P.x - e.x, P.z - e.z) < 40) { burst(e.x, e.area.y(e.x, e.z) + 1, e.z, '#ffd45a', 50, 6); sfx('roar'); log(`${e.name} is back!`, '#ffe08a'); } } wake(e); e.m.root.visible = true; e.m.root.rotation.z = 0; }
 function killMob(e, theirs, by) {
-  if (e.dead) return; if (timedBoss(e)) e.back = G.time + BOSSBACK; const ca = e.ca; NET.killed(e, theirs); const mine = !theirs || (e.mine || 0) > e.max * .04 || !!(by && inParty(by) && nearMate(by) && !P.dead && e.area === G.area); e.mine = 0; hollowKill(e); raidKill(e);
+  if (e.dead) return; if (timedBoss(e)) e.back = G.time + bossBack(e.kind); const ca = e.ca; NET.killed(e, theirs); const mine = !theirs || (e.mine || 0) > e.max * .04 || !!(by && inParty(by) && nearMate(by) && !P.dead && e.area === G.area); e.mine = 0; hollowKill(e); raidKill(e);
   if (!mine) { e.dead = .001; e.hp = 0; e.act = -1; if (P.goal?.e === e) P.goal = null; return; }
   const d = e.d; e.dead = .001; e.hp = 0; e.act = -1; G.kills[e.kind] = (G.kills[e.kind] || 0) + 1; e.ca = ca; caKill(e); sfx(d.boss ? 'bossdie' : 'die'); if (P.goal?.e === e) P.goal = null;
   const lucky = praying('luck') && Math.random() < .2; if (lucky) { floater(P, 'Double drops!', 'crit'); }
@@ -378,7 +378,7 @@ function updateHero(dt) { // every frame: timers, health, and the picture
   { const e = P.goal?.e, f = P.job?.act === 'fish' && e?.type === 'node'; if (f && P.m.verb === 'fish') fishLine(P, P.m, e.x, WATER, e.z, G.time); else fishLine(P, P.m); }
   animate(P.m, { move: P.move, act, verb, dead: P.dead, guard: !!nearFight, rate: running ? buffed('speed') ? 1.4 : 1.16 : .84, tip: 1 }, G.time, dt);
   if (P.ride && rideM) sit(P.m, rideM, P.ride, P.x, P.y, P.z, P.rot, moving ? 1 : 0, dt); else if (P.sat) unseat(P.m); P.sat = !!P.ride;
-  if (moving && running && !P.vault && !P.ride) { G.energy = Math.max(0, G.energy - (hasFx('tireless') || perk('agil', 99) ? 0 : dt * (perk('agil', 50) ? .76 : perk('agil', 25) ? .86 : .95)) * (1 - Math.min(60, bonus('swift')) / 100) * (1 - L('agil') * .006) * (praying('swift') ? .5 : 1) * (buffed('speed') ? .6 : 1)); if (!G.energy) { G.run = false; log('You are out of breath. You will walk until you switch running back on.', '#ffb08f'); changed(); } } else if (!P.dead) G.energy = Math.min(100, G.energy + dt * (moving ? .9 : 2.2) * (perk('agil', 75) ? 2 : 1) * (runnerOn() ? 1.5 : 1) * (1 + L('agil') * .012) * (nearCosy() ? 3 : 1));
+  if (moving && running && !P.vault && !P.ride) { G.energy = Math.max(0, G.energy - (hasFx('tireless') || perk('agil', 99) ? 0 : dt * (perk('agil', 50) ? .76 : perk('agil', 25) ? .86 : .95)) * (townHas('roads') ? .8 : 1) * (1 - Math.min(60, bonus('swift')) / 100) * (1 - L('agil') * .006) * (praying('swift') ? .5 : 1) * (buffed('speed') ? .6 : 1)); if (!G.energy) { G.run = false; log('You are out of breath. You will walk until you switch running back on.', '#ffb08f'); changed(); } } else if (!P.dead) G.energy = Math.min(100, G.energy + dt * (moving ? .9 : 2.2) * (perk('agil', 75) ? 2 : 1) * (runnerOn() ? 1.5 : 1) * (1 + L('agil') * .012) * (nearCosy() ? 3 : 1));
   if (moving) { P.stepT = (P.stepT || 0) - dt; if (P.stepT < 0) { P.stepT = running ? .26 : .38; sfx('step'); } }
 }
 function attack(e, s, reach) {
@@ -461,7 +461,7 @@ function updateMob(e, dt) {
   const d = e.d, dist = Math.hypot(P.x - e.x, P.z - e.z);
   if (e.dead) { e.dead += dt * .6; if (e.dead < 1.6) { place3(e); animate(e.m, { dead: e.dead }, G.time, dt); } else e.m.root.visible = false;
     if (e.minion && e.dead > 2) { e.m.root.removeFromParent(); mobById.delete(e.mid); const i = e.area.ents.indexOf(e); if (i >= 0) e.area.ents.splice(i, 1); active = active.filter(o => o !== e); return; }
-    if (e.back ? G.time >= e.back : e.dead > (d.boss ? 110 : e.area !== over ? 75 : 26) && dist > 9) reviveMob(e); return; }
+    if (e.back ? G.time >= e.back : e.dead > (d.boss ? 110 : e.area !== over ? 75 : 26) && dist > 9 && !(e.area === hollow && HBOSS.includes(e.kind))) reviveMob(e); return; }
   if (dist > 48) return seeStill(e, dist, dt); e.m.root.visible = true; scaleBoss(e, dt);
   const self = bossFrame(e, dt), S = styleOf(e); if (NET.puppet(e, dt)) { e.steps = null; return; } if (e.slow > 0) e.slow -= dt; const reach = (S.range || 1.5 + d.r) + .2;
   if (e.state === 'idle' && e.hp < e.max && G.time - (e.seen || 0) > 8) e.hp = Math.min(e.max, e.hp + e.max * dt * .25);

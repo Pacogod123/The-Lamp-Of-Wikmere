@@ -28,7 +28,7 @@ function admDo(m) {
 }
 function admTick() { // one at a time, and never in the middle of a trade, a fall or a change of place
   if (!ADM.mail.length || !G.started || P.dead || G.paused || (NET.tr && !NET.tr.done)) return; const m = ADM.mail.shift(); G.adq ||= []; if (G.adq.includes(m.id)) return;
-  let t = ''; try { t = admDo(m); } catch (e) { console.warn(e); } G.adq.push(m.id); if (G.adq.length > 250) G.adq = G.adq.slice(-250); if (t) { log(t, '#ffd45a'); sfx('quest'); } changed(); save();
+  let t = ''; try { t = admDo(m); if (t && typeof m.say === 'string') t = str(m.say, 200); } catch (e) { console.warn(e); } G.adq.push(m.id); if (G.adq.length > 250) G.adq = G.adq.slice(-250); if (t) { log(t, '#ffd45a'); sfx('quest'); } changed(); save();
 }
 function admHear(m) { // true when the message was for this file
   if (m.t === 'mail') { for (const x of Array.isArray(m.list) ? m.list : []) if (x && typeof x.id === 'number' && !ADM.mail.some(y => y.id === x.id)) ADM.mail.push(x); }
