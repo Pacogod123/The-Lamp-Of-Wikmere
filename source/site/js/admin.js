@@ -11,6 +11,7 @@ const admAgo = t => { if (!t) return 'never'; const m = Math.floor((Date.now() -
 const gearKey = g => JSON.stringify([g.k, g.t, g.r | 0, Object.entries(g.b || {}).sort(), g.q || '', g.p | 0]);
 function admGear(o) { if (!o || typeof o !== 'object') return null; if (typeof o.q === 'string' && o.q) { if (!Object.hasOwn(UNIQ, o.q)) return null; const g = makeUnique(o.q); return temperable(g) ? setTemper(g, num(o.p, 0, TEMPMAX) | 0) : g; } return openGear(o); }
 function admDo(m) {
+  if (m.k === 'mkt') return mkMail(m);
   if (m.k === 'give') {
     if (m.coins) { G.coins += Math.floor(num(m.coins, 0, 1e10)); return `You were given ${m.coins.toLocaleString()} coins.`; }
     if (m.gear) { const g = admGear(m.gear); if (!g) return ''; const full = G.bag.length >= BAG; (full ? G.bank : G.bag).push({ gear: g }); return `You were given: ${g.name}${full ? ' (in your bank)' : ''}.`; }

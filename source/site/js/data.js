@@ -306,16 +306,13 @@ const NEWS = [['%s is in short supply. Prices are up.', 1.45], ['A big shipment 
 const priceAt = (id, town) => Math.max(1, ITEMS[id].price * (G.market[id]?.p || 1)), fee = () => Math.max(.01, .06 - skillLvl('trade').l * .0008 - (townHas('guild') ? .015 : 0));
 const topP = id => ITEMS[id].cat === 'tool' ? 1.1 : 3; // how far a price can climb
 const depth = id => .0035 * Math.max(.12, Math.min(4, ITEMS[id].price / 16 / MONEY));
-function quote(id, n, town, buy) { let sum = 0, p = priceAt(id, town); const d = depth(id); for (let i = 0; i < n; i++) { p *= buy ? 1 + d : 1 - d; sum += Math.max(.5, p); } return Math.max(1, buy ? Math.ceil(sum * 1.03) : Math.floor(sum * (1 - fee()))); }
-let mktT = 0, newsT = 40;
+let mktT = 0;
 function tickMarket(dt) {
-  mktT -= dt; newsT -= dt; if (mktT > 0) return; mktT = 6; tickDemand();
-  for (const id of TRADE) { const m = G.market[id]; m.p = clamp(m.p * Math.exp((Math.random() - .5) * .02) + (1 - m.p) * .012, .25, topP(id)); if (++m.k >= 5) { m.k = 0; m.h.push(Math.round(m.p * 100) / 100); if (m.h.length > 24) m.h.shift(); } }
-  if (newsT < 0) { newsT = rr(90, 170); const id = pick(TRADE.filter(k => !ITEMS[k].bind)), [t, f] = pick(NEWS); G.market[id].p = clamp(G.market[id].p * f, .25, topP(id)); exNews(id, f); G.news = t.replace('%s', ITEMS[id].name); log('Market: ' + G.news, '#a8e0ff'); }
+  mktT -= dt; if (mktT > 0) return; mktT = 6; tickDemand();
   exTick();
   tickDeals();
 }
-const freshMarket = () => Object.fromEntries(TRADE.map(id => { let p = rr(.8, 1.2); const h = Array.from({ length: 16 }, () => Math.round((p = clamp(p * rr(.95, 1.05) + (1 - p) * .1, .5, 1.6)) * 100) / 100); return [id, { p, h, k: 0 }]; }));
+const freshMarket = () => Object.fromEntries(TRADE.map(id => [id, { p: 1, h: [1], k: 0 }])); // prices come from the server (bazaar.js)
 const say = (text, ...choices) => ({ text, choices });
 const bye = (label = 'Goodbye') => [label, null];
 const TALK = {
