@@ -14,8 +14,6 @@ CC0 asks for nothing. MIT asks that its notice stays with the files: keep the `l
 | Scorpion, Sandjaw, Skarn | desert hairy scorpion | PolyAnimal | MIT |
 | Lurker | pill woodlouse | PolyAnimal | MIT |
 | Bee, Queen bee | bumblebee (its photo textures are CC0) | PolyAnimal | MIT |
-| Glowtoad | common toad | PolyAnimal | MIT |
-| Mireling, Gulp | American bullfrog | PolyAnimal | MIT |
 | Stareling | veiled chameleon | PolyAnimal | MIT |
 | Gloomgrub | scarab grub | PolyAnimal | MIT |
 | Crab, Giant crab | red rock crab | Grab3D (grab3d.com), small versions from github.com/sabertoothlyon/rigged-models | CC0 |

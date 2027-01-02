@@ -46,6 +46,33 @@ function mvShield(m, A) { // the handle on the back of the shield lies in the fi
   const it = m.off.children[0]; let st = it.userData.strap; if (!st) { st = it.userData.strap = new THREE.Mesh(MVSH.strap, MVSH.leather); st.castShadow = true; it.add(st); } // the strap follows the arm
   const r = A.wear?.body?.kind === 'armour' ? .075 : .06; y.copy(d).multiplyScalar(len * .42).add(el).sub(A.left.position); q.copy(A.left.quaternion).invert(); y.applyQuaternion(q).multiplyScalar(S); const far = Math.max(r, .03 - y.z); st.position.set(y.x, y.y, y.z + (far - r) / 2); st.scale.set(r, r, (far + r) / 2);
 }
+// Weapons for two hands move by themselves, and both arms follow. Each moment: [where the right hand is, which way the weapon points, which way its edge looks], seen from the chest: x to the left, y up, z ahead
+const MV2 = {
+  blade: { rest: [[-.14, .0, .27], [-.5, .8, -.33], [-.3, .1, 1]], ready: [[-.03, -.03, .37], [-.2, .84, .5], [0, -.5, 1]],
+    hits: [[[.27, [-.18, .26, .1], [-.4, .72, -.57], [-.2, .6, .8]], [.5, [0, .02, .46], [.12, .1, .98], [.7, -.7, .1]], [.7, [.13, -.14, .36], [.8, -.38, .46], [.3, -.8, -.5]]], [[.27, [.08, .2, .24], [.66, .66, -.36], [.5, .5, .7]], [.5, [0, .02, .46], [-.1, .1, .98], [-.8, -.55, .1]], [.7, [-.24, -.08, .32], [-.88, -.2, .42], [-.3, -.6, -.7]]]] },
+  pole: { rest: [[-.2, -.3, .2], [.5, .84, .2], [.2, -.2, 1]], ready: [[-.17, -.2, .2], [.3, .72, .62], [.1, -.7, .7]],
+    hits: [[[.28, [-.2, .1, .06], [-.3, .84, -.45], [-.2, .5, .85]], [.5, [-.08, -.02, .2], [.12, .12, .98], [.6, -.8, .1]], [.7, [.0, -.16, .2], [.74, -.42, .5], [.3, -.8, -.5]]], [[.28, [-.04, .16, .08], [0, .78, -.62], [0, .62, .78]], [.5, [-.06, -.04, .22], [.04, .02, 1], [0, -1, .05]], [.7, [-.05, -.2, .22], [.04, -.45, .9], [0, -.9, -.45]]]] },
+  reap: { hits: [[[.3, [-.24, -.02, .06], [-.62, .62, .2], [.2, .1, 1]], [.5, [-.1, -.06, .24], [-.1, .16, .98], [1, -.1, .1]], [.7, [.02, -.1, .22], [.86, .06, .46], [.3, -.1, -1]]]] },
+  stab: { ready: [[-.2, -.14, .06], [.3, .2, .93], [.1, -1, .2]], hits: [[[.28, [-.24, -.12, -.1], [.32, .12, .94], [.1, -1, .2]], [.5, [-.1, .0, .3], [.12, .06, .99], [.1, -1, .1]], [.68, [-.14, -.05, .2], [.16, .08, .98], [.1, -1, .1]]]] }
+}; MV2.reap.rest = MV2.stab.rest = MV2.pole.rest; MV2.reap.ready = MV2.pole.ready; const MV2OF = { greatsword: 'blade', katana: 'blade', greataxe: 'pole', scythe: 'reap', halberd: 'stab' };
+const MVB = { p: new THREE.Vector3(), g: new THREE.Vector3(), h: new THREE.Vector3(), d: new THREE.Vector3(), n: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), e: new THREE.Vector3(), s: new THREE.Vector3(), t: new THREE.Vector3(), q: new THREE.Quaternion(), r: new THREE.Quaternion(), R: new THREE.Quaternion(), D: new THREE.Quaternion(), C: new THREE.Quaternion(), M: new THREE.Matrix4(), W: [0, 1, 2].map(() => new THREE.Quaternion()) };
+function mvArm(A, L, g, h, k, slide) { // one arm reaches for the handle at g. h: along the handle. slide: how far the hand may move along it when that is out of reach
+  const { rig, Q, P1, bones } = A, { d, n, x, y, e, s, t, r, D, M, W } = MVB, S = L ? '_l' : '_r', f = L ? 1 : -1, U = BN['upperarm' + S], O = BN['lowerarm' + S], H = BN['hand' + S], a = P1[U].distanceTo(P1[O]), b = P1[O].distanceTo(P1[H]), reach = (a + b) * .985; s.copy(P1[U]);
+  for (let z = 0; z < 7; z++) { t.copy(P1[O]); n.copy(g).addScaledVector(h, slide * z / 6); for (let i = 0; i < 3; i++) { x.copy(i ? t : n).sub(i ? e : s); if (!i) e.copy(s).lerp(n, .5).y -= .12; x.addScaledVector(h, -x.dot(h)).normalize().multiplyScalar(f); y.crossVectors(h, x); D.setFromRotationMatrix(M.makeBasis(x, y, h)); t.set(.085 * f, -.035, 0).applyQuaternion(D).negate().add(n); } if (t.distanceTo(s) < reach || !slide) break; }
+  d.copy(t).sub(s); const far = d.length(), c = Math.min(far, reach); d.divideScalar(far); const al = (a * a - b * b + c * c) / (2 * c), ht = Math.sqrt(Math.max(0, a * a - al * al)); n.set(.42 * f, -1, -.25); n.addScaledVector(d, -n.dot(d)).normalize(); e.copy(s).addScaledVector(d, al).addScaledVector(n, ht); // the elbow points down and a little out
+  W[0].copy(Q[U]); W[1].copy(Q[O]); x.copy(P1[O]).sub(s).normalize(); y.copy(e).sub(s).normalize(); W[0].premultiply(r.setFromUnitVectors(x, y)); x.copy(P1[H]).sub(P1[O]).normalize(); y.copy(s).addScaledVector(d, c).sub(e).normalize(); W[1].premultiply(r.setFromUnitVectors(x, y)); W[2].copy(D).multiply(rig.rot[H]);
+  [U, O, H].forEach((i, q) => Q[i].slerp(W[q], k)); for (const i of [U, O, H]) bones[i].quaternion.copy(r.copy(Q[rig.par[i]]).invert()).multiply(Q[i]); for (const i of [O, H]) { const o = rig.par[i]; P1[i].copy(rig.loc[i]).applyQuaternion(Q[o]).add(P1[o]); }
+}
+function mvBoth(m, A, it, a, key, dt) {
+  const two = it?.userData.two, K = two && MV2[MV2OF[it.userData.k] || 'pole'], on = two && !/death|ride|pickup|kneel|use/.test(key) && !(key.startsWith('code:') && key !== 'code:stab') ? 1 : 0; A.two = lerp(A.two || 0, on, dt ? 1 - Math.exp(-dt * 13) : 1); if (A.two < .01 || !two) return;
+  const { p, g, h, e, x, y, q, R, C, M } = MVB, w = A.w2 ||= [...K.rest.flat()], hit = a.act >= 0 && /slash|back|smash|stab/.test(key), home = a.guard || hit || A.key === 'sword' ? K.ready : K.rest; let to = home.flat();
+  if (hit) { const H = K.hits[m.flip && K.hits.length > 1 ? 1 : 0], l = [[0, ...K.ready], ...H, [1, ...K.ready]], u = a.act; let i = 0; while (i < l.length - 2 && u > l[i + 1][0]) i++; const A0 = l[i], B0 = l[i + 1]; let k = clamp((u - A0[0]) / (B0[0] - A0[0]), 0, 1); k = i === 1 ? k * k : smooth(0, 1, k); const f = A0.slice(1).flat(), o = B0.slice(1).flat(); to = f.map((v, j) => lerp(v, o[j], k)); }
+  const sp = dt ? 1 - Math.exp(-dt * (hit ? 42 : 10)) : 1; for (let i = 0; i < 9; i++) w[i] = lerp(w[i], to[i], sp);
+  const B = BN.spine_03; C.copy(A.Q[B]).multiply(q.copy(A.rig.rot[B]).invert()); x.set(0, 0, 1).applyQuaternion(C); C.slerp(q.setFromAxisAngle(MVT.Y, Math.atan2(x.x, x.z)), A.lean2 = lerp(A.lean2 ?? .8, hit ? .3 : .85, sp)); g.set(w[0], w[1], w[2]).applyQuaternion(C).add(A.P1[B]); h.set(w[3], w[4], w[5]).normalize().applyQuaternion(C); e.set(w[6], w[7], w[8]).applyQuaternion(C); e.addScaledVector(h, -e.dot(h)).normalize();
+  if (it.userData.turn) R.setFromRotationMatrix(M.makeBasis(x.crossVectors(h, e), h, e)); else R.setFromRotationMatrix(M.makeBasis(e, h, y.crossVectors(e, h)));
+  const F = A.fist; q.copy(R).multiply(C.copy(m.grip.quaternion).invert()); F.quaternion.slerp(q, A.two); p.copy(m.grip.position).multiply(F.scale).applyQuaternion(q).negate().add(g); F.position.lerp(p, A.two);
+  const H0 = h.clone(), G0 = g.clone(); mvArm(A, false, G0, H0, A.two, 0); mvArm(A, true, p.copy(G0).addScaledVector(H0, -two / A.S).clone(), H0, A.two, (two > 0 ? Math.max(0, two - .09) : two + .12) / A.S);
+}
 function artSync(m, a = {}, t = 0, dt = 0) {
   const A = m.art, { bones, rig, Q, fist, left, S } = A, { u, v, w, QP, QA, QB, pA, pB, pP } = MVT, h = rig.loc[0].y, old = p => { mvOld(m, QP); p[0] = m.hips.position.x / S / h; p[1] = 1 + (m.hips.position.y - m.h0) / m.h0; p[2] = m.hips.position.z / S / h; };
   const g = mvWalk(m, A, a, t, dt), verb = a.act >= 0 || m.verb && !(a.act >= 0) ? m.verb : null; let key = '', code = 0, jump = false; // what is going on now
@@ -69,7 +96,7 @@ function artSync(m, a = {}, t = 0, dt = 0) {
   // what is held: in the old poses the arm decides where a weapon points, in the new ones the fist does
   const gw = A.gw = lerp(A.gw ?? 1, code ? 0 : 1, dt ? 1 - Math.exp(-dt * 16) : 1), it = m.grip.children[0], hr = BN.hand_r; fist.quaternion.copy(Q[hr]).multiply(u.copy(rig.W[hr]).invert()); fist.position.copy(P1[hr]);
   if (gw > .01) { const D = MVT.t.copy(Q[hr]).multiply(u.copy(rig.rot[hr]).invert()); w.set(-.085, -.035, .0).applyQuaternion(D).add(P1[hr]); D.multiply(it?.userData.turn ? MVEDGE : MVFLAT).multiply(u.copy(m.grip.quaternion).invert()); w.sub(v.copy(m.grip.position).multiply(fist.scale).applyQuaternion(D)); fist.quaternion.slerp(D, gw); fist.position.lerp(w, gw); }
-  if (m.off.children.length) mvShield(m, A);
+  if (m.off.children.length) mvShield(m, A); else if (it?.userData.two || A.two > .01) mvBoth(m, A, it, a, key, dt);
 }
 { const a = animate; animate = (m, o, t, dt) => { a(m, o, t, dt); if (m.art) artSync(m, o, t, dt); }; }
 { const s = sit, n = unseat; sit = (m, ...r) => { s(m, ...r); if (m.art) m.art.ride = 1; }; unseat = m => { n(m); if (m.art) m.art.ride = 0; }; }
