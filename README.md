@@ -18,3 +18,4 @@ You only need to download it once. The game fetches new versions by itself, and 
 - `source/`: the game's code. `build.py` turns it into the files above
 - `source/site/js/art*.js`, `animdata.js`, `propdata.js`: the 3D art, by [Quaternius](https://quaternius.com). Two files, `mobdata.js` and `litedata.js`, are left out here because that art may only be shared inside the finished game. `build.py` needs them
 - `source/lib/`: three.js (MIT licence) and the Almendra and Alegreya Sans fonts (Open Font Licence)
+- New creature models: see `CREATURES.md` (CC0 and MIT, notices in `licenses/`)

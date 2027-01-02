@@ -73,7 +73,7 @@ function jump(C, x, z, wait, dur, h = 6) { // the boss leaps, dashes or flies to
 }
 function vanish(C, t, how) { C.e.away = t; C.e.awayHow = how; C.e.steps = null; C.e.path = []; burst(C.e.x, C.e.y + .5, C.e.z, how === 'dig' ? '#a8865a' : '#e8f4ff', 40, 6); }
 function adds(C, kind, n, o = {}) { // each player nearby gets their own helpers to deal with
-  const e = C.e; if (!closeBy(e)) return []; const old = e.area.ents.filter(m => m.minion && m.boss === e && !m.dead).length, out = []; for (let i = 0; i < Math.min(n, 5 - old); i++) { const a = i / n * 6.283 + C.r() * 2, [, x, z] = reachOf(e.area, e.x, e.z, a, 5), m = addMob(kind, e.area, x, z, { minion: true, state: 'fight' }); m.boss = e; if (m.d.raid) m.d = vD(kind, RAID.lvl); m.max = m.hp = Math.max(2, Math.round(m.d.hp * (o.hp || .5))); burst(x, e.y + 1, z, o.c || '#7fdcff', 18, 4); out.push(m); } actT = 0; caHelp(e, out); if (o.ward && out.length) { e.wards = out; e.wardT = 30; } return out;
+  const e = C.e; if (!closeBy(e)) return []; const old = e.area.ents.filter(m => m.minion && m.boss === e && !m.dead).length, out = []; for (let i = 0; i < Math.min(n, 5 - old); i++) { const a = i / n * 6.283 + C.r() * 2, [, x, z] = reachOf(e.area, e.x, e.z, a, 5), m = addMob(kind, e.area, x, z, { minion: true, state: 'fight' }); m.boss = e; if (m.d.raid) { m.d = vD(kind, RAID.lvl); m.d.hp = Math.round(m.d.hp * vSoft(RAID.seed)); } m.max = m.hp = Math.max(2, Math.round(m.d.hp * (o.hp || .5))); burst(x, e.y + 1, z, o.c || '#7fdcff', 18, 4); out.push(m); } actT = 0; caHelp(e, out); if (o.ward && out.length) { e.wards = out; e.wardT = 30; } return out;
 }
 const swap = (C, style, t, o = {}) => { C.e.sty = { style, t, range: style === 'melee' ? 3.2 : 9, bolt: '#fff', ...o }; }, mirror = (C, wait, t) => later(C, wait, () => { C.e.mirror = t; sfx('equip'); });
 const hold2 = t => { P.held = G.time + t; P.steps = null; P.path = []; }, slowMe = t => { P.slowT = G.time + t; }, drain = n => { G.faith = Math.max(0, G.faith - n); };
@@ -200,7 +200,7 @@ for (const k in FIGHTS) { const m = MOBS[k]; delete m.calls; m.hp = mobHp(BOSSHP
 
 // ---------- choosing and starting an attack ----------
 const lvlMix = (e, a, b) => lerp(a, b, clamp((e.d.lvl - 14) / 91, 0, 1));
-const furious = e => e.hp < e.max * .3;
+const furious = e => e.hp < e.max * (e.d.raid && hasTw('bitter') ? .5 : .3);
 function bossCast(e, i, X, B, seed, own) { // the same numbers give every player the same attack
   const m = FIGHTS[e.kind]?.[i]; if (!m) return; let s = seed % 2147483646 + 1; const r = () => (s = s * 16807 % 2147483647) / 2147483647; r();
   caCast(e, m); m.go({ e, mv: m.n, X, B, a: Math.atan2(X[0] - B[0], X[1] - B[1]), r, own, t: lvlMix(e, 2.5, 1.95), D: e.d.slam[2] * lvlMix(e, 1, 2.7) }); e.cast = { n: m.n, h: m.h, t: Math.max(3, (m.busy || 0) * .7) }; e.act = 0; e.big = true; if (closeBy(e, 40)) sfx('roar');
@@ -210,7 +210,7 @@ function bossThink(e, dist, hx, hz) { // true when it starts something
   for (let k = 0; k < F.length && i < 0; k++) (F[k].once || []).forEach((o, j) => { if (i < 0 && f <= o && !e.done[k + ':' + j]) { i = k; key = k + ':' + j; } });
   if (i < 0) { if (e.slamT > 0) return false; const ok = k => !F[k].once && f <= (F[k].at || 2) && !(e.sty && /^Switch/.test(F[k].h)); e.ft.bag = e.ft.bag.filter(ok); if (!e.ft.bag.length) e.ft.bag = F.map((_, k) => k).filter(ok).sort(() => Math.random() - .5); if (e.ft.bag.length > 1 && e.ft.bag[0] === e.ft.last) e.ft.bag.push(e.ft.bag.shift()); i = e.ft.bag.shift(); if (i === undefined) return false; e.ft.last = i; } else if (e.slamT > 5) return false;
   if (furious(e) && !e.done.mad) { e.done.mad = 1; banner(`${e.name.replace(/^The /, 'The ')} is furious`, 'It attacks faster now'); }
-  if (key) e.done[key] = 1; const m = F[i], seed = Math.floor(Math.random() * 1e6) + 1; e.slamT = lvlMix(e, 5.6, 3.4) * (furious(e) ? .75 : 1) + (m.busy || 1.6); e.cool = Math.max(e.cool, /^Switch/.test(m.h) ? 2 : Math.ceil((m.busy || 1.8) / TICK)); e.steps = null; e.path = [];
+  if (key) e.done[key] = 1; const m = F[i], seed = Math.floor(Math.random() * 1e6) + 1; e.slamT = lvlMix(e, 5.6, 3.4) * (furious(e) ? .75 : 1) * (e.d.raid && hasTw('swift') ? .75 : 1) + (m.busy || 1.6); e.cool = Math.max(e.cool, /^Switch/.test(m.h) ? 2 : Math.ceil((m.busy || 1.8) / TICK)); e.steps = null; e.path = [];
   bossCast(e, i, [hx, hz], [e.x, e.z], seed, true); NET.cast(e, i, hx, hz, seed, key); return true;
 }
 const guarded = e => e.wardT > 0 && !!e.wards?.some(m => !m.dead);

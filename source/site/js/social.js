@@ -91,7 +91,7 @@ Object.assign(PEOPLE, { hobb: { n: 'Hobb the stablehand', at: [-24.5, 24.5], rot
 
 // ---------- every frame, and on arrival ----------
 function socialTick(dt) {
-  if (!G.started) return; PARTY.t = (PARTY.t || 0) - dt; if (PARTY.t < 0) { PARTY.t = .25; partyHud(); if (G.area === hollow && RUN.n < 4) { const n = Math.min(4, ...[Math.max(0, ...mates().filter(p => p.area === hollow).map(p => p.run))]); if (n > RUN.n) { RUN.n = n; setGates(); log('Your friends have opened the way. The gates are open for you too.', '#ffe08a'); } } } if (PARTY.ask && (PARTY.ask.t -= dt) < 0) { PARTY.ask = null; $('pinv').hidden = true; } PARTY.day = (PARTY.day || 0) - dt; if (PARTY.day < 0) { PARTY.day = 20; checkTasks(); taskDot(); }
+  if (!G.started) return; PARTY.t = (PARTY.t || 0) - dt; if (PARTY.t < 0) { PARTY.t = .25; partyHud(); vMerge(); if (G.area === hollow && RUN.n < 4) { const n = Math.min(4, ...[Math.max(0, ...mates().filter(p => p.area === hollow).map(p => p.run))]); if (n > RUN.n) { RUN.n = n; setGates(); log('Your friends have opened the way. The gates are open for you too.', '#ffe08a'); } } } if (PARTY.ask && (PARTY.ask.t -= dt) < 0) { PARTY.ask = null; $('pinv').hidden = true; } PARTY.day = (PARTY.day || 0) - dt; if (PARTY.day < 0) { PARTY.day = 20; checkTasks(); taskDot(); }
   if (shareLeft > 0 && (PARTY.sh = (PARTY.sh || 0) - dt) < 0) { PARTY.sh = 1.2; const r = shareLeft; shareLeft = 0; train(r, combatLvl()); }
   homeTick(dt); myPet.up = P.roof ? P.roof.y : null; petStep(myPet, G.pets[G.pet] ? G.pet === 'raid' ? 'raid:' + (G.petform || 'vaelith') : G.pet : null, P.x, P.z, G.area, P.rot, dt); if (G.phx > 0) G.phx -= dt;
 }

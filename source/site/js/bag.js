@@ -65,7 +65,7 @@ function dragEnd(e) {
   if (D.k === 'worn' && inBag && !at.closest('.doll')) act(() => unequip(D.w));
 }
 function bagClick(i, e) { // what a click on something in your bag does depends on what else is open
-  const s = G.bag[i]; if (!s) return;
+  const s = G.bag[i]; if (!s) return; if (!e?.shiftKey && swapRun(swapItem(s), () => bagMenu(e?.clientX || 0, e?.clientY || 0, i))) return;
   if (openPanel === 'bank') store(i, bk.n);
   else if (openPanel === 'pouch') s.id && isRune(s.id) ? pouchPut(s.id) : s.id === 'runepouch' ? show(null) : log('Only runes fit in the pouch.');
   else if (openPanel === 'trade') { if (bound(s)) return note('You cannot trade that.'); NET.change(t => { if (t.items.length >= 8) return note('Eight items at a time.'); if (s.gear) { if (!t.items.some(q => q.gear === s.gear)) t.items.push({ gear: s.gear }); } else { const q = t.items.find(q => q.id === s.id), left = count(s.id) - (q?.n || 0), n = e.shiftKey ? 1 : Math.min(left, s.n); if (left > 0) q ? q.n += n : t.items.push({ id: s.id, n }); } }); }
