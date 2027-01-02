@@ -36,8 +36,11 @@ const BTASK = {}; { // first the wins, then the time (those places in the list n
 const BTIERS = [[20, 'Bronze'], [75, 'Iron'], [170, 'Steel'], [300, 'Gold'], [450, 'Star'], [620, 'Champion']], BTC = ['#c98a4a', '#b8c0c8', '#8fa8c8', '#ffd45a', '#c9b2ff', '#8ff0ff'];
 const btDone = k => BTASK[k].filter((_, i) => G.bt[k] & 1 << i).length, btPts = () => Object.keys(BTASK).reduce((n, k) => n + BTASK[k].reduce((m, t, i) => m + (G.bt[k] & 1 << i ? t.p : 0), 0), 0), btAll = () => Object.values(BTASK).flat().reduce((n, t) => n + t.p, 0);
 const btLvl = k => k === 'raid' ? 90 : MOBS[k].lvl, btName = k => k === 'raid' ? 'The Vault of Echoes' : MOBS[k].name, bossDmg = () => 1 + .01 * G.btier, bossLuck = () => 1 + .03 * G.btier;
+function btXp(v) { // to the skills you fight with. Slayer xp only comes from Slayer tasks
+  const s = stats().style; addSkill('hp', v * .25); for (const k of s === 'arch' ? ['arch'] : s === 'magic' ? ['magic'] : G.style === 'all' ? ['atk', 'str', 'def'] : [G.style]) addSkill(k, v * .75 / (s === 'melee' && G.style === 'all' ? 3 : 1));
+}
 function btGive(k, i, quiet) {
-  if ((G.bt[k] || 0) & 1 << i) return 0; G.bt[k] = (G.bt[k] || 0) | 1 << i; const t = BTASK[k][i], c = t.p * btLvl(k) * 6 * MONEY; G.coins += c; if (!quiet) { addSkill('bounty', t.p * btLvl(k) * 18); log(`Boss task done: ${t.t}, ${btName(k)}. +${t.p} point${t.p > 1 ? 's' : ''} and ${coinsT(c)} coins.`, '#ffe08a'); setTimeout(() => { banner(t.t, `Boss task done: ${btName(k)}`); sfx('quest'); }, 1800); } btTier(quiet); return t.p;
+  if ((G.bt[k] || 0) & 1 << i) return 0; G.bt[k] = (G.bt[k] || 0) | 1 << i; const t = BTASK[k][i], c = t.p * btLvl(k) * 6 * MONEY; G.coins += c; if (!quiet) { btXp(t.p * btLvl(k) * 18); log(`Boss task done: ${t.t}, ${btName(k)}. +${t.p} point${t.p > 1 ? 's' : ''} and ${coinsT(c)} coins.`, '#ffe08a'); setTimeout(() => { banner(t.t, `Boss task done: ${btName(k)}`); sfx('quest'); }, 1800); } btTier(quiet); return t.p;
 }
 function btTier(quiet) { while (G.btier < BTIERS.length && btPts() >= BTIERS[G.btier][0]) { const n = ++G.btier, c = n * n * 1500 * MONEY; G.coins += c; log(`${BTIERS[n - 1][1]} rank! You do ${n}% more damage to bosses and their rarest drops are ${n * 3}% more likely. +${coinsT(c)} coins.`, BTC[n - 1]); if (!quiet) setTimeout(() => banner(`${BTIERS[n - 1][1]} rank`, 'Boss tasks'), 5200); } }
 const btCount = k => { const n = k === 'raid' ? G.raids || 0 : G.kills[k] || 0; BTASK[k].forEach((t, i) => { if (t.n && n >= t.n) btGive(k, i); }); };

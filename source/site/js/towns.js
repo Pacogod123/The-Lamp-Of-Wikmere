@@ -117,7 +117,8 @@ const FOLKS = {
   brannoc: ['Merrowfair', 'Brannoc Threefinger, Slayer master', [8, 9], -.6, LK(2, 'g', '#6a3a3a', { beard: '#8a8a8a', cape: '#3a2a2a', build: 1.2 }), "Ask me how I lost them. Go on. It was three different monsters, and I went back for all three.", {}],
   yasira: ['Dunehaven', 'Yasira, Slayer master', [10, 8], -.7, LK(4, 'b', '#8a2f3a', { long: true, scarf: '#ffd45a', cape: '#8a2f3a' }), "The desert does not forgive, and neither do I. Finish what you start.", {}],
   ashgrave: ['Cinderwatch', 'Warden Ashgrave, Slayer master', [-9, 8], .7, LK(1, 'w', '#3a3440', { beard: '#e8e4de', cape: '#c8324a', build: 1.25 }), "I have a list. It gets longer every night. You look like you can read.", {}],
-  nightjar: ['Glimmerhold', 'Old Nightjar, Slayer master', [8, 9], -.6, LK(0, 'w', '#2f2448', { long: true, robe: '#2f2448', cape: '#1a1230' }), "I have been down there longer than most of them have been alive. Sit. No, not there, that one bites.", {}]
+  nightjar: ['Glimmerhold', 'Old Nightjar, Slayer master', [8, 9], -.6, LK(0, 'w', '#2f2448', { long: true, robe: '#2f2448', cape: '#1a1230' }), "I have been down there longer than most of them have been alive. Sit. No, not there, that one bites.", {}],
+  vesna: ['Stonebridge', 'Tracker Vesna, Slayer master', [9, 9], -.6, LK(1, 'r', '#4f5f3a', { long: true, cape: '#3a4a2a', scarf: '#d98a2f' }), "I know where every single one of them sleeps. I will send you to one place. Do not wander off.", {}]
 };
 for (const [id, [town, n, off, rot, look, hi, o = {}]] of Object.entries(FOLKS)) PEOPLE[id] = { n, at: TP(town, ...off), rot, look, hi, town, ...o };
 Object.assign(SHOPS, {

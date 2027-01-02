@@ -29,6 +29,7 @@ Object.assign(SHAPE, {
 // ---------- what there is to find ----------
 // monsters: [trophy, shape, colours, what it says]
 const TROPHY = {
+  gloamwisp: ['Light in a bottle', 'jar', ['#c8ff8a', '#4a6a3a'], 'It points deeper into the wood.'], sandhusk: ['Dry laugh', 'jar', ['#d8b878', '#8a6a3a'], 'It sounds like sand.'], rimefang: ['Tooth of ice', 'fang', ['#a8e0ff', '#5a8ab0'], 'It has not melted. You checked.'], ashrevenant: ['Ember of a grudge', 'gem', ['#c88aff'], 'Still angry.'],
   gloomgrub: ['Glowing slime', 'jar', ['#e8ff8a', '#6a6a3a'], 'It is still moving. It is trying to leave.'], shrieker: ['Bottled scream', 'jar', ['#c8b8ff', '#5a4a7a'], 'Do not open indoors.'], rotmaw: ['Last clean tooth', 'fang', ['#fff8e0', '#5a5a3a'], 'It only had the one.'], stareling: ['Unblinking eye', 'eye', ['#ffe45a'], 'It wins every staring contest.'], duskhorror: ['Tuft of dusk', 'tuft', ['#5a4a88', '#2a2040'], 'It gets darker around it.'],
   dustwretch: ['Hourglass sand', 'sack', ['#e8c888'], 'Somebody has been counting it.'], stoneskin: ['Mossy knuckle', 'stone', ['#8fa88a'], 'It still makes a fist at night.'], soulthief: ['Empty soul jar', 'jar', ['#7affc8', '#2f2448'], 'It was full a minute ago.'], nightstalker: ['Quiet footprint', 'paw', ['#4a3a78', '#ff5a8a'], 'You never heard it arrive.'], nightmaw: ['Tooth of the dark', 'fang', ['#5ad8ff', '#231a36'], 'Longer than your hand.'],
   riftstalker: ['Fold of night', 'hide', ['#3a2470', '#ffb43d'], 'It has an inside but no outside.'], dawnwarden: ['Warden halo', 'crown', ['#ffd27a', '#fff'], 'Still warm.'],
@@ -99,6 +100,7 @@ const LOG = {}, LKEY = {}; // LOG: a page for each source. LKEY: what each entry
     l.forEach((t, i) => trophy(k, 'f_' + k + i, t, Math.round(t[4] * 1.5), group === 'skills' ? (i ? 900 : 250) : Math.min(1600, 16 * t[4]), group === 'guild' ? { how: `Buy it for ${GCOST[i]} guild points`, own: 1 } : undefined)); if (gear) for (const g of Array.isArray(gear[0]) ? gear : [gear]) relic(k, ...g.slice(0, 6), g[6], group === 'guild' ? { how: `Buy it for ${gearCost(g[0])} guild points`, own: 1 } : undefined);
     if (k === 'ring') [0, 1].forEach(i => trophy(k, 'r_' + i, [`${RINGS_AT[i]} belt`, 'badge', [['#c9483a', '#d8a04a', '#6fb8e0'][i], '#ffd45a'], `For holding the ring in ${RINGS_AT[i]}.`], 1, 150 + i * 200, { once: 1, on: 'ring' + i, how: `Hold the ring in ${RINGS_AT[i]}` }));
     if (k === 'raid') for (const q in VRARE) put(k, 'u_' + q, { t: 'gear', q, n: UNIQ[q].n, one: UNIQ[q].in, own: 1, mega: 1 });
+    if (k === 'thief') for (const q of ROGUESET) put(k, 'u_' + q, { t: 'gear', q, n: UNIQ[q].n, one: 180, own: 1, how: 'In locked and trapped chests. About 1 chest in 45 has a piece you do not own yet' });
     if (k === 'bounty') put(k, 'u_slayhelm', { t: 'gear', q: 'slayhelm', n: 'Slayer Helm', one: 1, own: 1, how: 'Learn it for 400 Slayer points, then make it' });
     if (k === 'week') put(k, 'm_steed', { t: 'mount', n: 'Star steed', one: 50, own: 1 }); pet(k, k);
   }
