@@ -258,4 +258,4 @@ function start() {
   if (window.claude?.use) { if (!saved) { $('go').disabled = true; $('go').textContent = 'Looking for a saved game'; } const t = setTimeout(titleButtons, 5000); findCloud().catch(() => { }).finally(() => { clearTimeout(t); if (!G.started) { titleButtons(); NOTICE.resume(); } }); }
   NOTICE.start().catch(() => { }); NET.start().catch(() => { NET.none = true; NET.status('Could not connect. Reload to try again.'); }); requestAnimationFrame(frame);
 }
-Promise.all([ARTREADY, MOBREADY, KINREADY, FROGREADY, PROPREADY]).then(() => { try { start(); exStart(); perfStart(); deskStart(); fastWarm(); if (typeof tpStart === 'function') tpStart(); } catch (e) { console.error(e); $('go').textContent = "This browser can't show 3D graphics"; $('go').disabled = true; } });
+Promise.all([ARTREADY, MOBREADY, KINREADY, FROGREADY, PROPREADY]).then(() => { try { start(); exStart(); perfStart(); deskStart(); fastWarm(); if (typeof tpStart === 'function') tpStart(); STARTS.ready(); } catch (e) { console.error(e); STARTS.failed(); $('go').textContent = "This browser can't show 3D graphics"; $('go').disabled = true; } });
